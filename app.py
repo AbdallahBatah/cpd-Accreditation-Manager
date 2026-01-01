@@ -666,9 +666,105 @@ def admin_dashboard():
 @login_required
 @admin_required
 def admin_users():
-    users = User.query.filter(User.role != 'admin').order_by(User.created_at.desc()).all()
-    courses = Course.query.order_by(Course.created_at.desc()).all()
-    return render_template('admin/users.html', users=users, courses=courses)
+    user_search = request.args.get('user_search', '').strip()
+    user_status = request.args.get('user_status', '')
+    user_country = request.args.get('user_country', '')
+    course_search = request.args.get('course_search', '').strip()
+    course_status = request.args.get('course_status', '')
+    course_trainer = request.args.get('course_trainer', '')
+    
+    user_query = User.query.filter(User.role != 'admin')
+    if user_search:
+        user_query = user_query.filter(
+            db.or_(
+                User.name.ilike(f'%{user_search}%'),
+                User.email.ilike(f'%{user_search}%'),
+                User.organization.ilike(f'%{user_search}%')
+            )
+        )
+    if user_status:
+        user_query = user_query.filter(User.status == user_status)
+    if user_country:
+        user_query = user_query.filter(User.country == user_country)
+    
+    users = user_query.order_by(User.created_at.desc()).all()
+    
+    course_query = Course.query
+    if course_search:
+        course_query = course_query.filter(
+            db.or_(
+                Course.title.ilike(f'%{course_search}%'),
+                Course.course_number.ilike(f'%{course_search}%')
+            )
+        )
+    if course_status:
+        course_query = course_query.filter(Course.status == course_status)
+    if course_trainer:
+        course_query = course_query.filter(Course.trainer_id == int(course_trainer))
+    
+    courses = course_query.order_by(Course.created_at.desc()).all()
+    
+    countries = db.session.query(User.country).filter(User.country.isnot(None), User.country != '').distinct().all()
+    countries = sorted([c[0] for c in countries])
+    trainers = User.query.filter(User.role == 'trainer').order_by(User.name).all()
+    
+    return render_template('admin/users.html', 
+                          users=users, 
+                          courses=courses,
+                          countries=countries,
+                          trainers=trainers,
+                          filters={
+                              'user_search': user_search,
+                              'user_status': user_status,
+                              'user_country': user_country,
+                              'course_search': course_search,
+                              'course_status': course_status,
+                              'course_trainer': course_trainer
+                          })
+
+
+@app.route('/admin/certificates')
+@login_required
+@admin_required
+def admin_certificates():
+    cert_search = request.args.get('cert_search', '').strip()
+    cert_trainer = request.args.get('cert_trainer', '')
+    cert_course = request.args.get('cert_course', '')
+    date_from = request.args.get('date_from', '')
+    date_to = request.args.get('date_to', '')
+    
+    cert_query = Certificate.query
+    if cert_search:
+        cert_query = cert_query.filter(
+            db.or_(
+                Certificate.student_name.ilike(f'%{cert_search}%'),
+                Certificate.certificate_id.ilike(f'%{cert_search}%')
+            )
+        )
+    if cert_trainer:
+        cert_query = cert_query.filter(Certificate.trainer_id == int(cert_trainer))
+    if cert_course:
+        cert_query = cert_query.filter(Certificate.course_id == int(cert_course))
+    if date_from:
+        cert_query = cert_query.filter(Certificate.issue_date >= datetime.strptime(date_from, '%Y-%m-%d'))
+    if date_to:
+        cert_query = cert_query.filter(Certificate.issue_date <= datetime.strptime(date_to, '%Y-%m-%d') + timedelta(days=1))
+    
+    certificates = cert_query.order_by(Certificate.issue_date.desc()).all()
+    trainers = User.query.filter(User.role == 'trainer').order_by(User.name).all()
+    courses = Course.query.filter(Course.status == 'approved').order_by(Course.title).all()
+    
+    return render_template('admin/certificates.html',
+                          certificates=certificates,
+                          trainers=trainers,
+                          courses=courses,
+                          filters={
+                              'cert_search': cert_search,
+                              'cert_trainer': cert_trainer,
+                              'cert_course': cert_course,
+                              'date_from': date_from,
+                              'date_to': date_to
+                          })
 
 
 @app.route('/admin/user/add', methods=['GET', 'POST'])
