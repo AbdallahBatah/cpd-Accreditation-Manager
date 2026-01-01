@@ -662,6 +662,131 @@ def admin_dashboard():
                          all_trainers=all_trainers)
 
 
+@app.route('/admin/users')
+@login_required
+@admin_required
+def admin_users():
+    users = User.query.filter(User.role != 'admin').order_by(User.created_at.desc()).all()
+    courses = Course.query.order_by(Course.created_at.desc()).all()
+    return render_template('admin/users.html', users=users, courses=courses)
+
+
+@app.route('/admin/user/add', methods=['GET', 'POST'])
+@login_required
+@admin_required
+def admin_add_user():
+    if request.method == 'POST':
+        email = request.form.get('email')
+        name = request.form.get('name')
+        password = request.form.get('password')
+        status = request.form.get('status', 'applied')
+        
+        if User.query.filter_by(email=email).first():
+            flash('Email already exists!', 'error')
+            return redirect(url_for('admin_add_user'))
+        
+        user = User(
+            email=email,
+            name=name,
+            role='trainer',
+            status=status,
+            position=request.form.get('position'),
+            organization=request.form.get('organization'),
+            country=request.form.get('country'),
+            phone=request.form.get('phone'),
+            terms_accepted=True
+        )
+        user.set_password(password)
+        user.generate_referral_code()
+        
+        if status == 'accredited':
+            user.accreditation_number = f"CPD-ACC-{User.query.count() + 1:05d}"
+            user.subscription_expiry = datetime.utcnow() + timedelta(days=365)
+        
+        db.session.add(user)
+        db.session.commit()
+        flash(f'User {name} created successfully!', 'success')
+        return redirect(url_for('admin_users'))
+    
+    return render_template('admin/add_user.html')
+
+
+@app.route('/admin/user/<int:user_id>/edit', methods=['GET', 'POST'])
+@login_required
+@admin_required
+def admin_edit_user(user_id):
+    user = User.query.get_or_404(user_id)
+    
+    if request.method == 'POST':
+        user.name = request.form.get('name')
+        user.position = request.form.get('position')
+        user.organization = request.form.get('organization')
+        user.country = request.form.get('country')
+        user.phone = request.form.get('phone')
+        user.place_of_work = request.form.get('place_of_work')
+        user.training_type = request.form.get('training_type')
+        user.certificate_types = request.form.get('certificate_types')
+        user.social_links = request.form.get('social_links')
+        user.accreditation_number = request.form.get('accreditation_number')
+        
+        new_status = request.form.get('status')
+        if new_status != user.status:
+            user.status = new_status
+            if new_status == 'accredited' and not user.accreditation_number:
+                user.accreditation_number = f"CPD-ACC-{user.id:05d}"
+            if new_status == 'accredited' and not user.subscription_expiry:
+                user.subscription_expiry = datetime.utcnow() + timedelta(days=365)
+        
+        new_password = request.form.get('new_password')
+        if new_password:
+            user.set_password(new_password)
+        
+        db.session.commit()
+        flash(f'User {user.name} updated successfully!', 'success')
+        return redirect(url_for('admin_users'))
+    
+    return render_template('admin/edit_user.html', user=user)
+
+
+@app.route('/admin/user/<int:user_id>/status/<status>')
+@login_required
+@admin_required
+def admin_change_status(user_id, status):
+    user = User.query.get_or_404(user_id)
+    valid_statuses = ['applied', 'pending_payment', 'active', 'accredited', 'suspended', 'rejected']
+    
+    if status in valid_statuses:
+        user.status = status
+        if status == 'accredited' and not user.accreditation_number:
+            user.accreditation_number = f"CPD-ACC-{user.id:05d}"
+        if status == 'accredited' and not user.subscription_expiry:
+            user.subscription_expiry = datetime.utcnow() + timedelta(days=365)
+        db.session.commit()
+        flash(f'Status for {user.name} changed to {status.replace("_", " ").title()}!', 'success')
+    
+    return redirect(url_for('admin_users'))
+
+
+@app.route('/admin/course/<int:course_id>/edit', methods=['GET', 'POST'])
+@login_required
+@admin_required
+def admin_edit_course(course_id):
+    course = Course.query.get_or_404(course_id)
+    
+    if request.method == 'POST':
+        course.title = request.form.get('title')
+        course.objectives = request.form.get('objectives')
+        course.target_audience = request.form.get('target_audience')
+        course.status = request.form.get('status')
+        course.course_number = request.form.get('course_number')
+        
+        db.session.commit()
+        flash(f'Course "{course.title}" updated!', 'success')
+        return redirect(url_for('admin_users'))
+    
+    return render_template('admin/edit_course.html', course=course)
+
+
 @app.route('/admin/approve/<int:user_id>')
 @login_required
 @admin_required

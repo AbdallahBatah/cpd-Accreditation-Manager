@@ -1,0 +1,143 @@
+{% extends "base.html" %}
+
+{% block title %}Manage Users & Courses - International CPD{% endblock %}
+
+{% block content %}
+<div class="max-w-7xl mx-auto px-4 py-8">
+    <div class="flex gap-8">
+        <div class="sidebar bg-white w-64 shadow-lg p-6 hidden lg:block">
+            <div class="mb-8">
+                <div class="text-center">
+                    <div class="w-20 h-20 bg-blue-100 rounded-full flex items-center justify-center mx-auto mb-3">
+                        <i class="fas fa-user-shield text-3xl text-blue-700"></i>
+                    </div>
+                    <h3 class="font-semibold text-gray-800">{{ current_user.name }}</h3>
+                    <span class="inline-block px-3 py-1 rounded-full text-xs font-medium mt-2 bg-blue-100 text-blue-800">
+                        Administrator
+                    </span>
+                </div>
+            </div>
+            
+            <nav class="space-y-2">
+                <a href="{{ url_for('admin_dashboard') }}" class="flex items-center space-x-3 px-4 py-3 rounded-lg hover:bg-gray-100 text-gray-700">
+                    <i class="fas fa-tachometer-alt w-5"></i>
+                    <span>Dashboard</span>
+                </a>
+                <a href="{{ url_for('admin_users') }}" class="flex items-center space-x-3 px-4 py-3 rounded-lg bg-blue-50 text-blue-700">
+                    <i class="fas fa-users w-5"></i>
+                    <span>Users & Courses</span>
+                </a>
+                <a href="{{ url_for('manage_resources') }}" class="flex items-center space-x-3 px-4 py-3 rounded-lg hover:bg-gray-100 text-gray-700">
+                    <i class="fas fa-folder w-5"></i>
+                    <span>Resources</span>
+                </a>
+            </nav>
+        </div>
+        
+        <div class="flex-1">
+            <div class="flex justify-between items-center mb-6">
+                <h1 class="text-3xl font-bold text-gray-800">Manage Users & Courses</h1>
+                <a href="{{ url_for('admin_add_user') }}" class="bg-blue-600 text-white px-4 py-2 rounded-lg hover:bg-blue-700">
+                    <i class="fas fa-user-plus mr-2"></i>Add User
+                </a>
+            </div>
+            
+            <div class="bg-white rounded-xl shadow mb-8">
+                <div class="p-4 border-b">
+                    <h2 class="text-xl font-bold text-gray-800">All Users ({{ users|length }})</h2>
+                </div>
+                <div class="overflow-x-auto">
+                    <table class="w-full">
+                        <thead class="bg-gray-50">
+                            <tr>
+                                <th class="px-4 py-3 text-left text-sm font-semibold text-gray-600">Name</th>
+                                <th class="px-4 py-3 text-left text-sm font-semibold text-gray-600">Email</th>
+                                <th class="px-4 py-3 text-left text-sm font-semibold text-gray-600">Organization</th>
+                                <th class="px-4 py-3 text-left text-sm font-semibold text-gray-600">Status</th>
+                                <th class="px-4 py-3 text-left text-sm font-semibold text-gray-600">Accreditation</th>
+                                <th class="px-4 py-3 text-left text-sm font-semibold text-gray-600">Actions</th>
+                            </tr>
+                        </thead>
+                        <tbody class="divide-y">
+                            {% for user in users %}
+                            <tr class="hover:bg-gray-50">
+                                <td class="px-4 py-3 font-medium">{{ user.name }}</td>
+                                <td class="px-4 py-3 text-sm">{{ user.email }}</td>
+                                <td class="px-4 py-3 text-sm">{{ user.organization or '-' }}</td>
+                                <td class="px-4 py-3">
+                                    <div class="relative group">
+                                        <span class="px-2 py-1 rounded-full text-xs font-medium status-{{ user.status }} cursor-pointer">
+                                            {{ user.status.replace('_', ' ').title() }}
+                                        </span>
+                                        <div class="absolute left-0 mt-1 w-40 bg-white rounded-lg shadow-lg py-1 hidden group-hover:block z-50">
+                                            <a href="{{ url_for('admin_change_status', user_id=user.id, status='applied') }}" class="block px-3 py-1 text-sm hover:bg-gray-100">Applied</a>
+                                            <a href="{{ url_for('admin_change_status', user_id=user.id, status='pending_payment') }}" class="block px-3 py-1 text-sm hover:bg-gray-100">Pending Payment</a>
+                                            <a href="{{ url_for('admin_change_status', user_id=user.id, status='active') }}" class="block px-3 py-1 text-sm hover:bg-gray-100">Active</a>
+                                            <a href="{{ url_for('admin_change_status', user_id=user.id, status='accredited') }}" class="block px-3 py-1 text-sm hover:bg-gray-100">Accredited</a>
+                                            <a href="{{ url_for('admin_change_status', user_id=user.id, status='suspended') }}" class="block px-3 py-1 text-sm hover:bg-gray-100">Suspended</a>
+                                            <a href="{{ url_for('admin_change_status', user_id=user.id, status='rejected') }}" class="block px-3 py-1 text-sm hover:bg-gray-100">Rejected</a>
+                                        </div>
+                                    </div>
+                                </td>
+                                <td class="px-4 py-3 font-mono text-sm">{{ user.accreditation_number or '-' }}</td>
+                                <td class="px-4 py-3">
+                                    <a href="{{ url_for('admin_edit_user', user_id=user.id) }}" 
+                                        class="text-blue-600 hover:underline mr-3">
+                                        <i class="fas fa-edit"></i> Edit
+                                    </a>
+                                </td>
+                            </tr>
+                            {% endfor %}
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+            
+            <div class="bg-white rounded-xl shadow">
+                <div class="p-4 border-b">
+                    <h2 class="text-xl font-bold text-gray-800">All Courses ({{ courses|length }})</h2>
+                </div>
+                <div class="overflow-x-auto">
+                    <table class="w-full">
+                        <thead class="bg-gray-50">
+                            <tr>
+                                <th class="px-4 py-3 text-left text-sm font-semibold text-gray-600">Course Title</th>
+                                <th class="px-4 py-3 text-left text-sm font-semibold text-gray-600">Trainer</th>
+                                <th class="px-4 py-3 text-left text-sm font-semibold text-gray-600">Course #</th>
+                                <th class="px-4 py-3 text-left text-sm font-semibold text-gray-600">Status</th>
+                                <th class="px-4 py-3 text-left text-sm font-semibold text-gray-600">Actions</th>
+                            </tr>
+                        </thead>
+                        <tbody class="divide-y">
+                            {% for course in courses %}
+                            <tr class="hover:bg-gray-50">
+                                <td class="px-4 py-3 font-medium">{{ course.title }}</td>
+                                <td class="px-4 py-3 text-sm">{{ course.trainer.name }}</td>
+                                <td class="px-4 py-3 font-mono text-sm">{{ course.course_number }}</td>
+                                <td class="px-4 py-3">
+                                    <span class="px-2 py-1 rounded-full text-xs font-medium status-{{ course.status }}">
+                                        {{ course.status.replace('_', ' ').title() }}
+                                    </span>
+                                </td>
+                                <td class="px-4 py-3">
+                                    <a href="{{ url_for('admin_edit_course', course_id=course.id) }}" 
+                                        class="text-blue-600 hover:underline mr-3">
+                                        <i class="fas fa-edit"></i> Edit
+                                    </a>
+                                    {% if course.status == 'pending' %}
+                                    <a href="{{ url_for('approve_course', course_id=course.id) }}" 
+                                        class="text-green-600 hover:underline">
+                                        <i class="fas fa-check"></i> Approve
+                                    </a>
+                                    {% endif %}
+                                </td>
+                            </tr>
+                            {% endfor %}
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
