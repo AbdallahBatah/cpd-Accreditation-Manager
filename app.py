@@ -528,8 +528,43 @@ def verify_certificate(cert_id):
 def verify_page():
     if request.method == 'POST':
         cert_id = request.form.get('certificate_id')
-        return redirect(url_for('verify_certificate', cert_id=cert_id))
+        if cert_id:
+            return redirect(url_for('verify_certificate', cert_id=cert_id))
     return render_template('verify_form.html')
+
+
+@app.route('/search-certificates', methods=['GET', 'POST'])
+def search_certificates():
+    results = []
+    search_query = ''
+    search_type = 'name'
+    
+    if request.method == 'POST':
+        search_query = request.form.get('query', '').strip()
+        search_type = request.form.get('search_type', 'name')
+        
+        if search_query:
+            if search_type == 'code':
+                results = Certificate.query.filter(
+                    Certificate.certificate_id.ilike(f'%{search_query}%')
+                ).all()
+            else:
+                results = Certificate.query.filter(
+                    Certificate.recipient_name.ilike(f'%{search_query}%')
+                ).all()
+    
+    certificates_data = []
+    for cert in results:
+        course = Course.query.get(cert.course_id)
+        certificates_data.append({
+            'certificate': cert,
+            'course': course
+        })
+    
+    return render_template('search_certificates.html', 
+                         results=certificates_data,
+                         search_query=search_query,
+                         search_type=search_type)
 
 
 @app.route('/library')

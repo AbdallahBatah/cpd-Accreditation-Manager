@@ -1,0 +1,81 @@
+{% extends "base.html" %}
+
+{% block title %}Search Certificates - International CPD{% endblock %}
+
+{% block content %}
+<div class="max-w-4xl mx-auto py-12 px-4">
+    <div class="bg-white p-8 rounded-xl shadow-lg">
+        <div class="text-center mb-8">
+            <img src="/static/logo.png" alt="Logo" class="w-24 h-24 mx-auto mb-4">
+            <h1 class="text-2xl font-bold text-gray-800">Search Certificates</h1>
+            <p class="text-gray-600 mt-2">Find certificates by recipient name or certificate code</p>
+        </div>
+        
+        <form method="POST" class="space-y-6">
+            <div class="flex flex-col md:flex-row gap-4">
+                <div class="flex-1">
+                    <label class="block text-sm font-medium text-gray-700 mb-2">Search Query</label>
+                    <input type="text" name="query" value="{{ search_query }}" required 
+                        placeholder="Enter name or certificate code..."
+                        class="w-full px-4 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-red-500">
+                </div>
+                <div class="md:w-48">
+                    <label class="block text-sm font-medium text-gray-700 mb-2">Search By</label>
+                    <select name="search_type" class="w-full px-4 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-red-500">
+                        <option value="name" {% if search_type == 'name' %}selected{% endif %}>Recipient Name</option>
+                        <option value="code" {% if search_type == 'code' %}selected{% endif %}>Certificate Code</option>
+                    </select>
+                </div>
+            </div>
+            
+            <button type="submit" 
+                class="w-full bg-red-700 text-white py-4 rounded-lg font-semibold text-lg hover:bg-red-800 transition">
+                <i class="fas fa-search mr-2"></i>Search Certificates
+            </button>
+        </form>
+        
+        {% if search_query %}
+        <div class="mt-8">
+            <h2 class="text-lg font-bold text-gray-800 mb-4">
+                Search Results for "{{ search_query }}" 
+                <span class="text-gray-500 font-normal">({{ results|length }} found)</span>
+            </h2>
+            
+            {% if results %}
+            <div class="space-y-4">
+                {% for item in results %}
+                <div class="border rounded-lg p-4 hover:bg-gray-50 transition">
+                    <div class="flex justify-between items-start">
+                        <div>
+                            <h3 class="font-bold text-gray-800">{{ item.certificate.recipient_name }}</h3>
+                            <p class="text-gray-600 text-sm">{{ item.course.title if item.course else 'Course N/A' }}</p>
+                            <p class="text-gray-500 text-xs mt-1">
+                                <span class="font-mono bg-gray-100 px-2 py-1 rounded">{{ item.certificate.certificate_id }}</span>
+                                <span class="ml-2">Issued: {{ item.certificate.issue_date.strftime('%B %d, %Y') }}</span>
+                            </p>
+                        </div>
+                        <a href="{{ url_for('verify_certificate', cert_id=item.certificate.certificate_id) }}" 
+                            class="bg-green-600 text-white px-4 py-2 rounded-lg text-sm hover:bg-green-700 transition">
+                            <i class="fas fa-check-circle mr-1"></i>Verify
+                        </a>
+                    </div>
+                </div>
+                {% endfor %}
+            </div>
+            {% else %}
+            <div class="text-center py-8 bg-gray-50 rounded-lg">
+                <i class="fas fa-search text-4xl text-gray-400 mb-3"></i>
+                <p class="text-gray-600">No certificates found matching your search.</p>
+            </div>
+            {% endif %}
+        </div>
+        {% endif %}
+        
+        <div class="mt-8 flex justify-center">
+            <a href="{{ url_for('verify_page') }}" class="text-red-700 hover:underline">
+                <i class="fas fa-qrcode mr-2"></i>Verify by Certificate ID instead
+            </a>
+        </div>
+    </div>
+</div>
+{% endblock %}
