@@ -120,8 +120,42 @@ class Resource(db.Model):
     id = db.Column(db.Integer, primary_key=True)
     title = db.Column(db.String(200), nullable=False)
     description = db.Column(db.Text)
-    file_path = db.Column(db.String(255), nullable=False)
+    category = db.Column(db.String(50), nullable=False, default='general')
+    file_path = db.Column(db.String(255))
+    is_template = db.Column(db.Boolean, default=True)
+    is_required = db.Column(db.Boolean, default=False)
+    input_type = db.Column(db.String(20), default='upload')
     created_at = db.Column(db.DateTime, default=datetime.utcnow)
+
+
+RESOURCE_CATEGORIES = [
+    ('policies', 'Policies & Agreements'),
+    ('course_info', 'Course Information'),
+    ('assessments', 'Assessments & Tests'),
+    ('consent', 'Consent Forms'),
+    ('communications', 'Communications & Forms'),
+    ('general', 'General Resources')
+]
+
+RESOURCE_TEMPLATES = [
+    {'category': 'policies', 'title': 'Refund Policy', 'description': 'Policy for course refunds', 'input_type': 'download_sign', 'is_required': True},
+    {'category': 'policies', 'title': 'Cancellation Policy', 'description': 'Policy for course cancellations', 'input_type': 'download_sign', 'is_required': True},
+    {'category': 'policies', 'title': 'Non-Discrimination Policy', 'description': 'Equal opportunity and non-discrimination policy', 'input_type': 'download_sign', 'is_required': True},
+    {'category': 'policies', 'title': 'Confidentiality Policy', 'description': 'Data protection and confidentiality agreement', 'input_type': 'download_sign', 'is_required': True},
+    {'category': 'policies', 'title': 'Health & Safety Policy', 'description': 'Health and safety guidelines', 'input_type': 'download_sign', 'is_required': True},
+    {'category': 'course_info', 'title': 'Course Title', 'description': 'Enter your course title', 'input_type': 'text', 'is_required': True},
+    {'category': 'course_info', 'title': 'Course Objectives/Outcomes', 'description': 'Learning objectives or upload document', 'input_type': 'text_upload', 'is_required': True},
+    {'category': 'course_info', 'title': 'Target Audience', 'description': 'Describe your target audience', 'input_type': 'text', 'is_required': True},
+    {'category': 'course_info', 'title': 'Handouts/Workbook', 'description': 'Course materials if applicable', 'input_type': 'upload', 'is_required': False},
+    {'category': 'assessments', 'title': 'Pre-Test', 'description': 'Pre-course assessment if applicable', 'input_type': 'upload', 'is_required': False},
+    {'category': 'assessments', 'title': 'Post-Test', 'description': 'Post-course assessment if applicable', 'input_type': 'upload', 'is_required': False},
+    {'category': 'assessments', 'title': 'Evaluation Form', 'description': 'Upload your own or use our template', 'input_type': 'upload_template', 'is_required': True},
+    {'category': 'consent', 'title': 'Trainer/Author CV', 'description': 'Upload your curriculum vitae', 'input_type': 'upload', 'is_required': True},
+    {'category': 'consent', 'title': 'Picture Consent Form', 'description': 'Photo consent for attendees', 'input_type': 'download_sign', 'is_required': True},
+    {'category': 'consent', 'title': 'Trainer Consent Form', 'description': 'Sign or download trainer consent', 'input_type': 'download_sign', 'is_required': True},
+    {'category': 'communications', 'title': 'Pre-Course Communication', 'description': 'Warming up materials for participants', 'input_type': 'upload', 'is_required': False},
+    {'category': 'communications', 'title': 'Logistics & Evaluation Form', 'description': 'Online form for logistics and evaluation', 'input_type': 'upload_template', 'is_required': False},
+]
 
 
 @login_manager.user_loader
@@ -590,27 +624,71 @@ def request_course_changes(course_id):
 @admin_required
 def manage_resources():
     if request.method == 'POST':
-        title = request.form.get('title')
-        description = request.form.get('description')
-        file = request.files.get('file')
+        action = request.form.get('action')
         
-        if file and file.filename:
-            filename = secure_filename(file.filename)
-            filepath = os.path.join(app.config['UPLOAD_FOLDER'], 'resources', filename)
-            os.makedirs(os.path.dirname(filepath), exist_ok=True)
-            file.save(filepath)
+        if action == 'add_resource':
+            title = request.form.get('title')
+            description = request.form.get('description')
+            category = request.form.get('category', 'general')
+            input_type = request.form.get('input_type', 'upload')
+            is_required = request.form.get('is_required') == 'on'
+            file = request.files.get('file')
+            
+            filepath = None
+            if file and file.filename:
+                filename = secure_filename(file.filename)
+                filepath = os.path.join(app.config['UPLOAD_FOLDER'], 'resources', filename)
+                os.makedirs(os.path.dirname(filepath), exist_ok=True)
+                file.save(filepath)
             
             resource = Resource(
                 title=title,
                 description=description,
-                file_path=filepath
+                category=category,
+                input_type=input_type,
+                is_required=is_required,
+                file_path=filepath,
+                is_template=True
             )
             db.session.add(resource)
             db.session.commit()
             flash('Resource added successfully!', 'success')
+        
+        elif action == 'upload_template':
+            resource_id = request.form.get('resource_id')
+            file = request.files.get('template_file')
+            resource = Resource.query.get(resource_id)
+            
+            if resource and file and file.filename:
+                filename = secure_filename(f"{resource.category}_{file.filename}")
+                filepath = os.path.join(app.config['UPLOAD_FOLDER'], 'resources', filename)
+                os.makedirs(os.path.dirname(filepath), exist_ok=True)
+                file.save(filepath)
+                resource.file_path = filepath
+                db.session.commit()
+                flash(f'Template uploaded for "{resource.title}"!', 'success')
+        
+        elif action == 'delete_resource':
+            resource_id = request.form.get('resource_id')
+            resource = Resource.query.get(resource_id)
+            if resource:
+                db.session.delete(resource)
+                db.session.commit()
+                flash('Resource deleted!', 'success')
     
-    resources = Resource.query.all()
-    return render_template('admin/resources.html', resources=resources)
+    resources = Resource.query.order_by(Resource.category, Resource.title).all()
+    resources_by_category = {}
+    for resource in resources:
+        cat_name = dict(RESOURCE_CATEGORIES).get(resource.category, 'General')
+        if cat_name not in resources_by_category:
+            resources_by_category[cat_name] = []
+        resources_by_category[cat_name].append(resource)
+    
+    return render_template('admin/resources.html', 
+                         resources=resources,
+                         resources_by_category=resources_by_category,
+                         categories=RESOURCE_CATEGORIES,
+                         templates=RESOURCE_TEMPLATES)
 
 
 @app.route('/download/<path:filename>')
@@ -638,6 +716,19 @@ def init_db():
             admin.set_password('admin123')
             admin.generate_referral_code()
             db.session.add(admin)
+            db.session.commit()
+        
+        if Resource.query.count() == 0:
+            for template in RESOURCE_TEMPLATES:
+                resource = Resource(
+                    title=template['title'],
+                    description=template['description'],
+                    category=template['category'],
+                    input_type=template['input_type'],
+                    is_required=template['is_required'],
+                    is_template=True
+                )
+                db.session.add(resource)
             db.session.commit()
 
 
