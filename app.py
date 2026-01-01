@@ -729,6 +729,12 @@ def admin_edit_user(user_id):
         user.social_links = request.form.get('social_links')
         user.accreditation_number = request.form.get('accreditation_number')
         
+        expiry_date = request.form.get('subscription_expiry')
+        if expiry_date:
+            user.subscription_expiry = datetime.strptime(expiry_date, '%Y-%m-%d')
+        else:
+            user.subscription_expiry = None
+        
         new_status = request.form.get('status')
         if new_status != user.status:
             user.status = new_status
@@ -904,6 +910,8 @@ def manage_resources():
                 db.session.delete(resource)
                 db.session.commit()
                 flash('Resource deleted!', 'success')
+        
+        return redirect(url_for('manage_resources'))
     
     resources = Resource.query.order_by(Resource.category, Resource.title).all()
     resources_by_category = {}
@@ -913,11 +921,21 @@ def manage_resources():
             resources_by_category[cat_name] = []
         resources_by_category[cat_name].append(resource)
     
-    return render_template('admin/resources.html', 
-                         resources=resources,
+    return render_template('admin/resources.html',
                          resources_by_category=resources_by_category,
-                         categories=RESOURCE_CATEGORIES,
-                         templates=RESOURCE_TEMPLATES)
+                         categories=RESOURCE_CATEGORIES)
+
+
+@app.route('/admin/resource/<int:resource_id>/toggle-required')
+@login_required
+@admin_required
+def toggle_resource_required(resource_id):
+    resource = Resource.query.get_or_404(resource_id)
+    resource.is_required = not resource.is_required
+    db.session.commit()
+    status = 'Required' if resource.is_required else 'Optional'
+    flash(f'"{resource.title}" is now {status}', 'success')
+    return redirect(url_for('manage_resources'))
 
 
 @app.route('/download/csv-template')

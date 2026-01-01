@@ -23,6 +23,10 @@
                     <i class="fas fa-tachometer-alt w-5"></i>
                     <span>Dashboard</span>
                 </a>
+                <a href="{{ url_for('admin_users') }}" class="flex items-center space-x-3 px-4 py-3 rounded-lg hover:bg-gray-100 text-gray-700">
+                    <i class="fas fa-users w-5"></i>
+                    <span>Users & Courses</span>
+                </a>
                 <a href="{{ url_for('manage_resources') }}" class="flex items-center space-x-3 px-4 py-3 rounded-lg bg-blue-50 text-blue-700">
                     <i class="fas fa-folder w-5"></i>
                     <span>Resources</span>
@@ -114,11 +118,14 @@
                                         </span>
                                     </td>
                                     <td class="px-4 py-3">
-                                        {% if resource.is_required %}
-                                        <span class="text-green-600"><i class="fas fa-check"></i></span>
-                                        {% else %}
-                                        <span class="text-gray-400">-</span>
-                                        {% endif %}
+                                        <a href="{{ url_for('toggle_resource_required', resource_id=resource.id) }}" 
+                                            class="cursor-pointer hover:opacity-70" title="Click to toggle">
+                                            {% if resource.is_required %}
+                                            <span class="px-2 py-1 bg-green-100 text-green-700 rounded text-xs font-medium">Required</span>
+                                            {% else %}
+                                            <span class="px-2 py-1 bg-gray-100 text-gray-500 rounded text-xs font-medium">Optional</span>
+                                            {% endif %}
+                                        </a>
                                     </td>
                                     <td class="px-4 py-3">
                                         {% if resource.file_path %}
