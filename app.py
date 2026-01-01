@@ -437,6 +437,75 @@ def issue_certificate():
     return render_template('issue_certificate.html', courses=courses)
 
 
+@app.route('/certificates/bulk', methods=['GET', 'POST'])
+@login_required
+@accredited_required
+def bulk_certificates():
+    courses = Course.query.filter_by(trainer_id=current_user.id, status='approved').all()
+    issued_certificates = []
+    
+    if request.method == 'POST':
+        course_id = request.form.get('course_id')
+        csv_file = request.files.get('csv_file')
+        
+        course = Course.query.get_or_404(course_id)
+        if course.trainer_id != current_user.id:
+            abort(403)
+        
+        if csv_file and csv_file.filename:
+            import csv
+            from io import StringIO
+            
+            content = csv_file.read().decode('utf-8')
+            reader = csv.DictReader(StringIO(content))
+            
+            count = 0
+            for row in reader:
+                student_name = row.get('name', row.get('Name', row.get('trainee_name', row.get('Trainee Name', '')))).strip()
+                hours_str = row.get('hours', row.get('Hours', row.get('cpd_hours', row.get('CPD Hours', '1')))).strip()
+                
+                if not student_name:
+                    continue
+                
+                try:
+                    hours = float(hours_str)
+                except:
+                    hours = 1.0
+                
+                cert_id = f"CERT-{uuid.uuid4().hex[:10].upper()}"
+                
+                certificate = Certificate(
+                    trainer_id=current_user.id,
+                    course_id=course_id,
+                    student_name=student_name,
+                    hours=hours,
+                    certificate_id=cert_id,
+                    is_paid=True
+                )
+                
+                verify_url = request.host_url + f"verify/{cert_id}"
+                qr = qrcode.QRCode(version=1, box_size=10, border=5)
+                qr.add_data(verify_url)
+                qr.make(fit=True)
+                qr_img = qr.make_image(fill_color="black", back_color="white")
+                qr_path = f"static/qrcodes/{cert_id}.png"
+                qr_img.save(qr_path)
+                certificate.qr_code_path = qr_path
+                
+                db.session.add(certificate)
+                issued_certificates.append({
+                    'name': student_name,
+                    'hours': hours,
+                    'cert_id': cert_id
+                })
+                count += 1
+            
+            db.session.commit()
+            flash(f'Successfully issued {count} certificates!', 'success')
+    
+    return render_template('bulk_certificates.html', courses=courses, issued_certificates=issued_certificates)
+
+
 @app.route('/certificates/download/<cert_id>')
 @login_required
 def download_certificate(cert_id):
@@ -724,6 +793,20 @@ def manage_resources():
                          resources_by_category=resources_by_category,
                          categories=RESOURCE_CATEGORIES,
                          templates=RESOURCE_TEMPLATES)
+
+
+@app.route('/download/csv-template')
+def download_csv_template():
+    csv_content = "name,hours\nJohn Smith,8\nJane Doe,6\nAhmed Hassan,8\n"
+    buffer = io.BytesIO()
+    buffer.write(csv_content.encode('utf-8'))
+    buffer.seek(0)
+    return send_file(
+        buffer,
+        as_attachment=True,
+        download_name='certificate_template.csv',
+        mimetype='text/csv'
+    )
 
 
 @app.route('/download/<path:filename>')
