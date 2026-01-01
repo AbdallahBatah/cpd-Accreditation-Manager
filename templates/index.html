@@ -1,0 +1,84 @@
+{% extends "base.html" %}
+
+{% block content %}
+<div class="bg-gradient-to-br from-red-700 via-red-800 to-blue-900 text-white">
+    <div class="max-w-7xl mx-auto px-4 py-20">
+        <div class="grid md:grid-cols-2 gap-12 items-center">
+            <div>
+                <h1 class="text-5xl font-bold mb-6">International CPD Accreditation</h1>
+                <p class="text-xl mb-8 text-gray-200">Become an accredited trainer and issue verified CPD certificates to your students worldwide.</p>
+                <div class="flex space-x-4">
+                    <a href="{{ url_for('register') }}" class="bg-white text-red-700 px-8 py-3 rounded-lg font-semibold hover:bg-gray-100 transition text-lg">Apply Now</a>
+                    <a href="{{ url_for('verify_page') }}" class="border-2 border-white px-8 py-3 rounded-lg font-semibold hover:bg-white hover:text-red-700 transition text-lg">Verify Certificate</a>
+                </div>
+            </div>
+            <div class="hidden md:flex justify-center">
+                <img src="/static/logo.png" alt="CPD Logo" class="w-80 h-80 drop-shadow-2xl">
+            </div>
+        </div>
+    </div>
+</div>
+
+<div class="max-w-7xl mx-auto px-4 py-16">
+    <h2 class="text-3xl font-bold text-center mb-12 text-gray-800">How It Works</h2>
+    <div class="grid md:grid-cols-4 gap-8">
+        <div class="bg-white p-6 rounded-xl shadow-lg text-center">
+            <div class="w-16 h-16 bg-red-100 rounded-full flex items-center justify-center mx-auto mb-4">
+                <i class="fas fa-user-plus text-2xl text-red-700"></i>
+            </div>
+            <h3 class="font-bold text-lg mb-2">1. Apply</h3>
+            <p class="text-gray-600">Submit your trainer application with all required details</p>
+        </div>
+        <div class="bg-white p-6 rounded-xl shadow-lg text-center">
+            <div class="w-16 h-16 bg-blue-100 rounded-full flex items-center justify-center mx-auto mb-4">
+                <i class="fas fa-credit-card text-2xl text-blue-700"></i>
+            </div>
+            <h3 class="font-bold text-lg mb-2">2. Payment</h3>
+            <p class="text-gray-600">Complete your accreditation fee payment</p>
+        </div>
+        <div class="bg-white p-6 rounded-xl shadow-lg text-center">
+            <div class="w-16 h-16 bg-green-100 rounded-full flex items-center justify-center mx-auto mb-4">
+                <i class="fas fa-file-upload text-2xl text-green-700"></i>
+            </div>
+            <h3 class="font-bold text-lg mb-2">3. Submit Materials</h3>
+            <p class="text-gray-600">Upload your course materials for review</p>
+        </div>
+        <div class="bg-white p-6 rounded-xl shadow-lg text-center">
+            <div class="w-16 h-16 bg-purple-100 rounded-full flex items-center justify-center mx-auto mb-4">
+                <i class="fas fa-certificate text-2xl text-purple-700"></i>
+            </div>
+            <h3 class="font-bold text-lg mb-2">4. Issue Certificates</h3>
+            <p class="text-gray-600">Generate verified certificates for your students</p>
+        </div>
+    </div>
+</div>
+
+<div class="bg-gray-50 py-16">
+    <div class="max-w-7xl mx-auto px-4">
+        <h2 class="text-3xl font-bold text-center mb-12 text-gray-800">Why Choose Us?</h2>
+        <div class="grid md:grid-cols-3 gap-8">
+            <div class="flex items-start space-x-4">
+                <i class="fas fa-globe text-3xl text-red-700"></i>
+                <div>
+                    <h3 class="font-bold text-lg mb-2">Global Recognition</h3>
+                    <p class="text-gray-600">Our accreditation is recognized internationally by employers and institutions</p>
+                </div>
+            </div>
+            <div class="flex items-start space-x-4">
+                <i class="fas fa-qrcode text-3xl text-red-700"></i>
+                <div>
+                    <h3 class="font-bold text-lg mb-2">QR Verified</h3>
+                    <p class="text-gray-600">Every certificate includes a QR code for instant verification</p>
+                </div>
+            </div>
+            <div class="flex items-start space-x-4">
+                <i class="fas fa-shield-alt text-3xl text-red-700"></i>
+                <div>
+                    <h3 class="font-bold text-lg mb-2">Secure & Trusted</h3>
+                    <p class="text-gray-600">Tamper-proof digital certificates with unique IDs</p>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}

@@ -1,0 +1,79 @@
+{% extends "base.html" %}
+
+{% block title %}Certificate Verification - International CPD{% endblock %}
+
+{% block content %}
+<div class="max-w-2xl mx-auto py-12 px-4">
+    <div class="bg-white p-8 rounded-xl shadow-lg">
+        <div class="text-center mb-8">
+            <img src="/static/logo.png" alt="Logo" class="w-24 h-24 mx-auto mb-4">
+            <h1 class="text-2xl font-bold text-gray-800">Certificate Verification</h1>
+        </div>
+        
+        {% if valid %}
+        <div class="bg-green-50 border-2 border-green-500 rounded-xl p-6 mb-6">
+            <div class="flex items-center justify-center mb-4">
+                <div class="w-16 h-16 bg-green-100 rounded-full flex items-center justify-center">
+                    <i class="fas fa-check-circle text-4xl text-green-500"></i>
+                </div>
+            </div>
+            <h2 class="text-2xl font-bold text-green-700 text-center mb-2">Valid Certificate</h2>
+            <p class="text-green-600 text-center">This certificate is authentic and verified.</p>
+        </div>
+        
+        <div class="space-y-4">
+            <div class="flex justify-between py-3 border-b">
+                <span class="font-medium text-gray-600">Certificate ID:</span>
+                <span class="text-gray-800 font-mono">{{ certificate.certificate_id }}</span>
+            </div>
+            <div class="flex justify-between py-3 border-b">
+                <span class="font-medium text-gray-600">Student Name:</span>
+                <span class="text-gray-800">{{ certificate.student_name }}</span>
+            </div>
+            <div class="flex justify-between py-3 border-b">
+                <span class="font-medium text-gray-600">Course:</span>
+                <span class="text-gray-800">{{ course.title }}</span>
+            </div>
+            <div class="flex justify-between py-3 border-b">
+                <span class="font-medium text-gray-600">Course Number:</span>
+                <span class="text-gray-800 font-mono">{{ course.course_number }}</span>
+            </div>
+            <div class="flex justify-between py-3 border-b">
+                <span class="font-medium text-gray-600">CPD Hours:</span>
+                <span class="text-gray-800">{{ certificate.hours }}</span>
+            </div>
+            <div class="flex justify-between py-3 border-b">
+                <span class="font-medium text-gray-600">Issue Date:</span>
+                <span class="text-gray-800">{{ certificate.issue_date.strftime('%B %d, %Y') }}</span>
+            </div>
+            <div class="flex justify-between py-3 border-b">
+                <span class="font-medium text-gray-600">Trainer:</span>
+                <span class="text-gray-800">{{ trainer.name }}</span>
+            </div>
+            <div class="flex justify-between py-3">
+                <span class="font-medium text-gray-600">Accreditation #:</span>
+                <span class="text-gray-800 font-mono">{{ trainer.accreditation_number or 'CPD-ACC-' ~ '%05d'|format(trainer.id) }}</span>
+            </div>
+        </div>
+        {% else %}
+        <div class="bg-red-50 border-2 border-red-500 rounded-xl p-6 mb-6">
+            <div class="flex items-center justify-center mb-4">
+                <div class="w-16 h-16 bg-red-100 rounded-full flex items-center justify-center">
+                    <i class="fas fa-times-circle text-4xl text-red-500"></i>
+                </div>
+            </div>
+            <h2 class="text-2xl font-bold text-red-700 text-center mb-2">Certificate Not Found</h2>
+            <p class="text-red-600 text-center">No certificate found with ID: {{ cert_id }}</p>
+        </div>
+        
+        <p class="text-gray-600 text-center">
+            Please verify the certificate ID and try again, or contact support if you believe this is an error.
+        </p>
+        {% endif %}
+        
+        <div class="mt-8 text-center">
+            <a href="{{ url_for('verify_page') }}" class="text-red-700 hover:underline">Verify another certificate</a>
+        </div>
+    </div>
+</div>
+{% endblock %}

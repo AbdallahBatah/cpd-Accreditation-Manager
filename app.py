@@ -1,0 +1,646 @@
+import os
+import uuid
+import io
+import qrcode
+from datetime import datetime, timedelta
+from functools import wraps
+from flask import Flask, render_template, request, redirect, url_for, flash, send_file, abort
+from flask_sqlalchemy import SQLAlchemy
+from flask_login import LoginManager, UserMixin, login_user, logout_user, login_required, current_user
+from werkzeug.security import generate_password_hash, check_password_hash
+from werkzeug.utils import secure_filename
+from reportlab.lib.pagesizes import A4, landscape
+from reportlab.lib.units import inch
+from reportlab.pdfgen import canvas
+from reportlab.lib.colors import HexColor
+from reportlab.lib.utils import ImageReader
+
+app = Flask(__name__)
+app.config['SECRET_KEY'] = os.environ.get('SECRET_KEY', 'dev-secret-key-change-in-production')
+app.config['SQLALCHEMY_DATABASE_URI'] = os.environ.get('DATABASE_URL', 'sqlite:///accreditation.db')
+app.config['SQLALCHEMY_TRACK_MODIFICATIONS'] = False
+app.config['UPLOAD_FOLDER'] = 'uploads'
+app.config['MAX_CONTENT_LENGTH'] = 16 * 1024 * 1024
+
+os.makedirs(app.config['UPLOAD_FOLDER'], exist_ok=True)
+os.makedirs('static/qrcodes', exist_ok=True)
+
+db = SQLAlchemy(app)
+login_manager = LoginManager(app)
+login_manager.login_view = 'login'
+
+ALLOWED_EXTENSIONS = {'pdf', 'doc', 'docx', 'png', 'jpg', 'jpeg'}
+
+def allowed_file(filename):
+    return '.' in filename and filename.rsplit('.', 1)[1].lower() in ALLOWED_EXTENSIONS
+
+
+class User(UserMixin, db.Model):
+    __tablename__ = 'users'
+    id = db.Column(db.Integer, primary_key=True)
+    email = db.Column(db.String(120), unique=True, nullable=False)
+    password_hash = db.Column(db.String(256), nullable=False)
+    role = db.Column(db.String(20), default='trainer')
+    name = db.Column(db.String(100), nullable=False)
+    position = db.Column(db.String(100))
+    place_of_work = db.Column(db.String(200))
+    country = db.Column(db.String(100))
+    phone = db.Column(db.String(30))
+    organization = db.Column(db.String(200))
+    social_links = db.Column(db.Text)
+    training_type = db.Column(db.String(100))
+    certificate_types = db.Column(db.Text)
+    terms_accepted = db.Column(db.Boolean, default=False)
+    is_expert = db.Column(db.Boolean, default=False)
+    subscription_expiry = db.Column(db.DateTime)
+    referral_code = db.Column(db.String(20), unique=True)
+    used_referral = db.Column(db.String(20))
+    discount_credit = db.Column(db.Boolean, default=False)
+    status = db.Column(db.String(30), default='applied')
+    payment_method = db.Column(db.String(20))
+    payment_completed = db.Column(db.Boolean, default=False)
+    accreditation_number = db.Column(db.String(50))
+    created_at = db.Column(db.DateTime, default=datetime.utcnow)
+    
+    courses = db.relationship('Course', backref='trainer', lazy=True)
+    certificates = db.relationship('Certificate', backref='trainer', lazy=True)
+
+    def set_password(self, password):
+        self.password_hash = generate_password_hash(password)
+    
+    def check_password(self, password):
+        return check_password_hash(self.password_hash, password)
+    
+    def generate_referral_code(self):
+        self.referral_code = str(uuid.uuid4())[:8].upper()
+
+
+class Course(db.Model):
+    __tablename__ = 'courses'
+    id = db.Column(db.Integer, primary_key=True)
+    trainer_id = db.Column(db.Integer, db.ForeignKey('users.id'), nullable=False)
+    title = db.Column(db.String(200), nullable=False)
+    objectives = db.Column(db.Text)
+    target_audience = db.Column(db.Text)
+    course_number = db.Column(db.String(50))
+    status = db.Column(db.String(30), default='pending')
+    handouts_file = db.Column(db.String(255))
+    pretest_file = db.Column(db.String(255))
+    posttest_file = db.Column(db.String(255))
+    cv_file = db.Column(db.String(255))
+    evaluation_file = db.Column(db.String(255))
+    picture_consent_file = db.Column(db.String(255))
+    trainer_consent_file = db.Column(db.String(255))
+    refund_policy = db.Column(db.Boolean, default=False)
+    cancellation_policy = db.Column(db.Boolean, default=False)
+    discrimination_policy = db.Column(db.Boolean, default=False)
+    confidentiality_policy = db.Column(db.Boolean, default=False)
+    health_safety_policy = db.Column(db.Boolean, default=False)
+    admin_notes = db.Column(db.Text)
+    created_at = db.Column(db.DateTime, default=datetime.utcnow)
+    
+    certificates = db.relationship('Certificate', backref='course', lazy=True)
+
+
+class Certificate(db.Model):
+    __tablename__ = 'certificates'
+    id = db.Column(db.Integer, primary_key=True)
+    trainer_id = db.Column(db.Integer, db.ForeignKey('users.id'), nullable=False)
+    course_id = db.Column(db.Integer, db.ForeignKey('courses.id'), nullable=False)
+    student_name = db.Column(db.String(100), nullable=False)
+    hours = db.Column(db.Float, nullable=False)
+    certificate_id = db.Column(db.String(50), unique=True, nullable=False)
+    issue_date = db.Column(db.DateTime, default=datetime.utcnow)
+    qr_code_path = db.Column(db.String(255))
+    is_paid = db.Column(db.Boolean, default=False)
+
+
+class Resource(db.Model):
+    __tablename__ = 'resources'
+    id = db.Column(db.Integer, primary_key=True)
+    title = db.Column(db.String(200), nullable=False)
+    description = db.Column(db.Text)
+    file_path = db.Column(db.String(255), nullable=False)
+    created_at = db.Column(db.DateTime, default=datetime.utcnow)
+
+
+@login_manager.user_loader
+def load_user(user_id):
+    return User.query.get(int(user_id))
+
+
+def admin_required(f):
+    @wraps(f)
+    def decorated_function(*args, **kwargs):
+        if not current_user.is_authenticated or current_user.role != 'admin':
+            abort(403)
+        return f(*args, **kwargs)
+    return decorated_function
+
+
+def accredited_required(f):
+    @wraps(f)
+    def decorated_function(*args, **kwargs):
+        if not current_user.is_authenticated or current_user.status != 'accredited':
+            flash('You must be accredited to access this feature.', 'warning')
+            return redirect(url_for('dashboard'))
+        return f(*args, **kwargs)
+    return decorated_function
+
+
+@app.route('/')
+def index():
+    return render_template('index.html')
+
+
+@app.route('/register', methods=['GET', 'POST'])
+def register():
+    referral = request.args.get('ref', '')
+    if request.method == 'POST':
+        email = request.form.get('email')
+        password = request.form.get('password')
+        name = request.form.get('name')
+        
+        if User.query.filter_by(email=email).first():
+            flash('Email already registered.', 'error')
+            return redirect(url_for('register'))
+        
+        user = User(
+            email=email,
+            name=name,
+            position=request.form.get('position'),
+            place_of_work=request.form.get('place_of_work'),
+            country=request.form.get('country'),
+            phone=request.form.get('phone'),
+            organization=request.form.get('organization'),
+            social_links=request.form.get('social_links'),
+            training_type=request.form.get('training_type'),
+            certificate_types=request.form.get('certificate_types'),
+            terms_accepted=request.form.get('terms_accepted') == 'on',
+            is_expert=request.form.get('is_expert') == 'on',
+            used_referral=request.form.get('referral_code'),
+            status='applied'
+        )
+        user.set_password(password)
+        user.generate_referral_code()
+        user.subscription_expiry = datetime.utcnow() + timedelta(days=365)
+        
+        if user.used_referral:
+            referrer = User.query.filter_by(referral_code=user.used_referral).first()
+            if referrer:
+                referrer.discount_credit = True
+        
+        db.session.add(user)
+        db.session.commit()
+        
+        flash('Registration successful! Your application is under review.', 'success')
+        return redirect(url_for('login'))
+    
+    return render_template('register.html', referral=referral)
+
+
+@app.route('/login', methods=['GET', 'POST'])
+def login():
+    if request.method == 'POST':
+        email = request.form.get('email')
+        password = request.form.get('password')
+        user = User.query.filter_by(email=email).first()
+        
+        if user and user.check_password(password):
+            login_user(user)
+            return redirect(url_for('dashboard'))
+        flash('Invalid email or password.', 'error')
+    
+    return render_template('login.html')
+
+
+@app.route('/logout')
+@login_required
+def logout():
+    logout_user()
+    return redirect(url_for('index'))
+
+
+@app.route('/dashboard')
+@login_required
+def dashboard():
+    if current_user.role == 'admin':
+        return redirect(url_for('admin_dashboard'))
+    
+    renewal_alert = False
+    if current_user.subscription_expiry:
+        days_left = (current_user.subscription_expiry - datetime.utcnow()).days
+        if days_left < 60:
+            renewal_alert = True
+    
+    courses = Course.query.filter_by(trainer_id=current_user.id).all()
+    certificates = Certificate.query.filter_by(trainer_id=current_user.id).all()
+    
+    return render_template('dashboard.html', 
+                         renewal_alert=renewal_alert,
+                         courses=courses,
+                         certificates=certificates)
+
+
+@app.route('/profile', methods=['GET', 'POST'])
+@login_required
+def profile():
+    if request.method == 'POST':
+        current_user.name = request.form.get('name')
+        current_user.position = request.form.get('position')
+        current_user.place_of_work = request.form.get('place_of_work')
+        current_user.country = request.form.get('country')
+        current_user.phone = request.form.get('phone')
+        current_user.organization = request.form.get('organization')
+        current_user.social_links = request.form.get('social_links')
+        current_user.training_type = request.form.get('training_type')
+        current_user.certificate_types = request.form.get('certificate_types')
+        db.session.commit()
+        flash('Profile updated successfully.', 'success')
+    
+    return render_template('profile.html')
+
+
+@app.route('/payment', methods=['GET', 'POST'])
+@login_required
+def payment():
+    if current_user.status != 'pending_payment':
+        return redirect(url_for('dashboard'))
+    
+    if request.method == 'POST':
+        payment_method = request.form.get('payment_method')
+        current_user.payment_method = payment_method
+        current_user.payment_completed = True
+        current_user.status = 'active'
+        db.session.commit()
+        flash('Payment successful! You can now submit your training materials.', 'success')
+        return redirect(url_for('dashboard'))
+    
+    return render_template('payment.html')
+
+
+@app.route('/courses/new', methods=['GET', 'POST'])
+@login_required
+def new_course():
+    if current_user.status not in ['active', 'accredited']:
+        flash('You must complete payment before submitting courses.', 'warning')
+        return redirect(url_for('dashboard'))
+    
+    if request.method == 'POST':
+        course = Course(
+            trainer_id=current_user.id,
+            title=request.form.get('title'),
+            objectives=request.form.get('objectives'),
+            target_audience=request.form.get('target_audience'),
+            course_number=f"CPD-{uuid.uuid4().hex[:8].upper()}",
+            refund_policy=request.form.get('refund_policy') == 'on',
+            cancellation_policy=request.form.get('cancellation_policy') == 'on',
+            discrimination_policy=request.form.get('discrimination_policy') == 'on',
+            confidentiality_policy=request.form.get('confidentiality_policy') == 'on',
+            health_safety_policy=request.form.get('health_safety_policy') == 'on',
+            status='pending'
+        )
+        
+        file_fields = ['handouts', 'pretest', 'posttest', 'cv', 'evaluation', 'picture_consent', 'trainer_consent']
+        for field in file_fields:
+            file = request.files.get(f'{field}_file')
+            if file and file.filename and allowed_file(file.filename):
+                filename = secure_filename(f"{current_user.id}_{field}_{file.filename}")
+                filepath = os.path.join(app.config['UPLOAD_FOLDER'], filename)
+                file.save(filepath)
+                setattr(course, f'{field}_file', filename)
+        
+        db.session.add(course)
+        db.session.commit()
+        flash('Course submitted for review!', 'success')
+        return redirect(url_for('my_courses'))
+    
+    return render_template('new_course.html')
+
+
+@app.route('/courses')
+@login_required
+def my_courses():
+    courses = Course.query.filter_by(trainer_id=current_user.id).all()
+    return render_template('my_courses.html', courses=courses)
+
+
+@app.route('/courses/<int:course_id>/edit', methods=['GET', 'POST'])
+@login_required
+def edit_course(course_id):
+    course = Course.query.get_or_404(course_id)
+    if course.trainer_id != current_user.id:
+        abort(403)
+    
+    if request.method == 'POST':
+        course.title = request.form.get('title')
+        course.objectives = request.form.get('objectives')
+        course.target_audience = request.form.get('target_audience')
+        course.refund_policy = request.form.get('refund_policy') == 'on'
+        course.cancellation_policy = request.form.get('cancellation_policy') == 'on'
+        course.discrimination_policy = request.form.get('discrimination_policy') == 'on'
+        course.confidentiality_policy = request.form.get('confidentiality_policy') == 'on'
+        course.health_safety_policy = request.form.get('health_safety_policy') == 'on'
+        course.status = 'pending'
+        
+        file_fields = ['handouts', 'pretest', 'posttest', 'cv', 'evaluation', 'picture_consent', 'trainer_consent']
+        for field in file_fields:
+            file = request.files.get(f'{field}_file')
+            if file and file.filename and allowed_file(file.filename):
+                filename = secure_filename(f"{current_user.id}_{field}_{file.filename}")
+                filepath = os.path.join(app.config['UPLOAD_FOLDER'], filename)
+                file.save(filepath)
+                setattr(course, f'{field}_file', filename)
+        
+        db.session.commit()
+        flash('Course updated and resubmitted for review!', 'success')
+        return redirect(url_for('my_courses'))
+    
+    return render_template('edit_course.html', course=course)
+
+
+@app.route('/certificates/issue', methods=['GET', 'POST'])
+@login_required
+@accredited_required
+def issue_certificate():
+    courses = Course.query.filter_by(trainer_id=current_user.id, status='approved').all()
+    
+    if request.method == 'POST':
+        course_id = request.form.get('course_id')
+        student_name = request.form.get('student_name')
+        hours = float(request.form.get('hours'))
+        
+        course = Course.query.get_or_404(course_id)
+        if course.trainer_id != current_user.id:
+            abort(403)
+        
+        cert_id = f"CERT-{uuid.uuid4().hex[:10].upper()}"
+        
+        certificate = Certificate(
+            trainer_id=current_user.id,
+            course_id=course_id,
+            student_name=student_name,
+            hours=hours,
+            certificate_id=cert_id,
+            is_paid=True
+        )
+        
+        verify_url = request.host_url + f"verify/{cert_id}"
+        qr = qrcode.QRCode(version=1, box_size=10, border=5)
+        qr.add_data(verify_url)
+        qr.make(fit=True)
+        qr_img = qr.make_image(fill_color="black", back_color="white")
+        qr_path = f"static/qrcodes/{cert_id}.png"
+        qr_img.save(qr_path)
+        certificate.qr_code_path = qr_path
+        
+        db.session.add(certificate)
+        db.session.commit()
+        
+        flash('Certificate issued successfully!', 'success')
+        return redirect(url_for('download_certificate', cert_id=cert_id))
+    
+    return render_template('issue_certificate.html', courses=courses)
+
+
+@app.route('/certificates/download/<cert_id>')
+@login_required
+def download_certificate(cert_id):
+    certificate = Certificate.query.filter_by(certificate_id=cert_id).first_or_404()
+    if certificate.trainer_id != current_user.id and current_user.role != 'admin':
+        abort(403)
+    
+    course = Course.query.get(certificate.course_id)
+    trainer = User.query.get(certificate.trainer_id)
+    
+    buffer = io.BytesIO()
+    p = canvas.Canvas(buffer, pagesize=landscape(A4))
+    width, height = landscape(A4)
+    
+    p.setFillColor(HexColor('#B22222'))
+    p.rect(0, 0, width, height, fill=1, stroke=0)
+    
+    p.setFillColor(HexColor('#FFFFFF'))
+    margin = 40
+    p.roundRect(margin, margin, width - 2*margin, height - 2*margin, 20, fill=1, stroke=0)
+    
+    p.setFillColor(HexColor('#1a365d'))
+    p.setFont("Helvetica-Bold", 36)
+    p.drawCentredString(width/2, height - 120, "CERTIFICATE OF COMPLETION")
+    
+    p.setFont("Helvetica", 14)
+    p.drawCentredString(width/2, height - 150, "International CPD Accreditation")
+    
+    p.setFont("Helvetica", 16)
+    p.drawCentredString(width/2, height - 200, "This is to certify that")
+    
+    p.setFillColor(HexColor('#B22222'))
+    p.setFont("Helvetica-Bold", 28)
+    p.drawCentredString(width/2, height - 240, certificate.student_name)
+    
+    p.setFillColor(HexColor('#1a365d'))
+    p.setFont("Helvetica", 16)
+    p.drawCentredString(width/2, height - 280, "has successfully completed the training course")
+    
+    p.setFillColor(HexColor('#B22222'))
+    p.setFont("Helvetica-Bold", 22)
+    p.drawCentredString(width/2, height - 320, course.title)
+    
+    p.setFillColor(HexColor('#1a365d'))
+    p.setFont("Helvetica", 14)
+    p.drawCentredString(width/2, height - 360, f"Duration: {certificate.hours} CPD Hours")
+    p.drawCentredString(width/2, height - 380, f"Date: {certificate.issue_date.strftime('%B %d, %Y')}")
+    
+    p.setFont("Helvetica", 12)
+    p.drawCentredString(width/2, height - 420, f"Certificate ID: {certificate.certificate_id}")
+    p.drawCentredString(width/2, height - 440, f"Course Number: {course.course_number}")
+    p.drawCentredString(width/2, height - 460, f"Accreditation: {trainer.accreditation_number or 'CPD-ACC-' + str(trainer.id).zfill(5)}")
+    
+    if certificate.qr_code_path and os.path.exists(certificate.qr_code_path):
+        p.drawImage(certificate.qr_code_path, width - 150, 60, width=80, height=80)
+        p.setFont("Helvetica", 8)
+        p.drawCentredString(width - 110, 50, "Scan to verify")
+    
+    logo_path = 'static/logo.png'
+    if os.path.exists(logo_path):
+        p.drawImage(logo_path, 60, 60, width=80, height=80, preserveAspectRatio=True, mask='auto')
+    
+    p.save()
+    buffer.seek(0)
+    
+    return send_file(
+        buffer,
+        as_attachment=True,
+        download_name=f"certificate_{cert_id}.pdf",
+        mimetype='application/pdf'
+    )
+
+
+@app.route('/verify/<cert_id>')
+def verify_certificate(cert_id):
+    certificate = Certificate.query.filter_by(certificate_id=cert_id).first()
+    if certificate:
+        course = Course.query.get(certificate.course_id)
+        trainer = User.query.get(certificate.trainer_id)
+        return render_template('verify.html', 
+                             certificate=certificate, 
+                             course=course, 
+                             trainer=trainer,
+                             valid=True)
+    return render_template('verify.html', valid=False, cert_id=cert_id)
+
+
+@app.route('/verify', methods=['GET', 'POST'])
+def verify_page():
+    if request.method == 'POST':
+        cert_id = request.form.get('certificate_id')
+        return redirect(url_for('verify_certificate', cert_id=cert_id))
+    return render_template('verify_form.html')
+
+
+@app.route('/library')
+@login_required
+@accredited_required
+def library():
+    resources = Resource.query.all()
+    return render_template('library.html', resources=resources)
+
+
+@app.route('/admin')
+@login_required
+@admin_required
+def admin_dashboard():
+    applied_users = User.query.filter_by(status='applied').all()
+    pending_payment = User.query.filter_by(status='pending_payment').all()
+    active_users = User.query.filter_by(status='active').all()
+    pending_courses = Course.query.filter_by(status='pending').all()
+    all_trainers = User.query.filter_by(role='trainer').all()
+    
+    return render_template('admin/dashboard.html',
+                         applied_users=applied_users,
+                         pending_payment=pending_payment,
+                         active_users=active_users,
+                         pending_courses=pending_courses,
+                         all_trainers=all_trainers)
+
+
+@app.route('/admin/approve/<int:user_id>')
+@login_required
+@admin_required
+def approve_user(user_id):
+    user = User.query.get_or_404(user_id)
+    user.status = 'pending_payment'
+    db.session.commit()
+    flash(f'User {user.name} approved. NDA email simulated.', 'success')
+    return redirect(url_for('admin_dashboard'))
+
+
+@app.route('/admin/reject/<int:user_id>')
+@login_required
+@admin_required
+def reject_user(user_id):
+    user = User.query.get_or_404(user_id)
+    user.status = 'rejected'
+    db.session.commit()
+    flash(f'User {user.name} rejected. Rejection email simulated.', 'info')
+    return redirect(url_for('admin_dashboard'))
+
+
+@app.route('/admin/vip/<int:user_id>')
+@login_required
+@admin_required
+def vip_override(user_id):
+    user = User.query.get_or_404(user_id)
+    user.payment_completed = True
+    user.status = 'active'
+    db.session.commit()
+    flash(f'VIP override applied for {user.name}.', 'success')
+    return redirect(url_for('admin_dashboard'))
+
+
+@app.route('/admin/course/<int:course_id>/approve')
+@login_required
+@admin_required
+def approve_course(course_id):
+    course = Course.query.get_or_404(course_id)
+    course.status = 'approved'
+    trainer = User.query.get(course.trainer_id)
+    trainer.status = 'accredited'
+    if not trainer.accreditation_number:
+        trainer.accreditation_number = f"CPD-ACC-{str(trainer.id).zfill(5)}"
+    db.session.commit()
+    flash(f'Course "{course.title}" approved. Trainer is now accredited!', 'success')
+    return redirect(url_for('admin_dashboard'))
+
+
+@app.route('/admin/course/<int:course_id>/request-changes', methods=['POST'])
+@login_required
+@admin_required
+def request_course_changes(course_id):
+    course = Course.query.get_or_404(course_id)
+    course.status = 'changes_requested'
+    course.admin_notes = request.form.get('notes')
+    db.session.commit()
+    flash(f'Change request sent for course "{course.title}".', 'info')
+    return redirect(url_for('admin_dashboard'))
+
+
+@app.route('/admin/resources', methods=['GET', 'POST'])
+@login_required
+@admin_required
+def manage_resources():
+    if request.method == 'POST':
+        title = request.form.get('title')
+        description = request.form.get('description')
+        file = request.files.get('file')
+        
+        if file and file.filename:
+            filename = secure_filename(file.filename)
+            filepath = os.path.join(app.config['UPLOAD_FOLDER'], 'resources', filename)
+            os.makedirs(os.path.dirname(filepath), exist_ok=True)
+            file.save(filepath)
+            
+            resource = Resource(
+                title=title,
+                description=description,
+                file_path=filepath
+            )
+            db.session.add(resource)
+            db.session.commit()
+            flash('Resource added successfully!', 'success')
+    
+    resources = Resource.query.all()
+    return render_template('admin/resources.html', resources=resources)
+
+
+@app.route('/download/<path:filename>')
+@login_required
+def download_file(filename):
+    filepath = os.path.join(app.config['UPLOAD_FOLDER'], filename)
+    if os.path.exists(filepath):
+        return send_file(filepath, as_attachment=True)
+    abort(404)
+
+
+def init_db():
+    with app.app_context():
+        db.create_all()
+        
+        admin = User.query.filter_by(email='admin@icpd.org').first()
+        if not admin:
+            admin = User(
+                email='admin@icpd.org',
+                name='Admin User',
+                role='admin',
+                status='active',
+                terms_accepted=True
+            )
+            admin.set_password('admin123')
+            admin.generate_referral_code()
+            db.session.add(admin)
+            db.session.commit()
+
+
+if __name__ == '__main__':
+    init_db()
+    app.run(host='0.0.0.0', port=5000, debug=True)

@@ -1,0 +1,66 @@
+# Accreditation & Training Management System
+
+## Overview
+A comprehensive web platform for trainers to apply for CPD accreditation, manage courses, and issue QR-verified certificates to students. Built with Python Flask and PostgreSQL.
+
+## Project Structure
+```
+├── app.py                 # Main Flask application with routes and models
+├── templates/             # HTML templates
+│   ├── base.html          # Base layout with navigation
+│   ├── index.html         # Landing page
+│   ├── login.html         # User login
+│   ├── register.html      # Trainer registration
+│   ├── dashboard.html     # Trainer dashboard
+│   ├── profile.html       # Profile editing
+│   ├── payment.html       # Payment page
+│   ├── new_course.html    # Course submission form
+│   ├── my_courses.html    # Course listing
+│   ├── edit_course.html   # Course editing
+│   ├── issue_certificate.html  # Certificate generation
+│   ├── verify.html        # Certificate verification result
+│   ├── verify_form.html   # Certificate verification form
+│   ├── library.html       # Resource library
+│   ├── sidebar.html       # Sidebar component
+│   └── admin/             # Admin templates
+│       ├── dashboard.html # Admin dashboard
+│       └── resources.html # Resource management
+├── static/                # Static files
+│   ├── logo.png           # CPD logo
+│   └── qrcodes/           # Generated QR codes
+└── uploads/               # Uploaded files
+```
+
+## User Roles
+- **Trainer**: Apply for accreditation, submit courses, issue certificates
+- **Admin (CRO)**: Approve applications, review courses, manage resources
+
+## Workflow States
+1. **Applied** - Registration submitted
+2. **Pending Payment** - Approved by CRO, awaiting fees
+3. **Active** - Payment completed, can submit courses
+4. **Accredited** - All materials approved, can issue certificates
+5. **Suspended** - Subscription expired
+
+## Features
+- User authentication with Flask-Login
+- Multi-step trainer accreditation workflow
+- Course material uploads with policy agreements
+- PDF certificate generation with QR codes
+- Public certificate verification
+- Admin dashboard for approvals
+- Referral system with discount credits
+- Subscription renewal alerts
+- Resource library for accredited trainers
+
+## Running the Application
+```bash
+python app.py
+```
+
+## Default Admin Account
+- Email: admin@icpd.org
+- Password: admin123
+
+## Recent Changes
+- Initial implementation completed on January 1, 2026

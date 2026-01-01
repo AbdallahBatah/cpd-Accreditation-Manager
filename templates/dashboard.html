@@ -1,0 +1,152 @@
+{% extends "base.html" %}
+
+{% block title %}Dashboard - International CPD{% endblock %}
+
+{% block content %}
+<div class="max-w-7xl mx-auto px-4 py-8">
+    <div class="flex gap-8">
+        {% include "sidebar.html" %}
+        
+        <div class="flex-1">
+            {% if renewal_alert %}
+            <div class="bg-yellow-50 border-l-4 border-yellow-400 p-4 mb-6 rounded-r-lg">
+                <div class="flex items-center">
+                    <i class="fas fa-exclamation-triangle text-yellow-400 mr-3"></i>
+                    <div>
+                        <h3 class="font-semibold text-yellow-800">Subscription Renewal Required</h3>
+                        <p class="text-yellow-700">Your subscription expires soon. Please renew to continue issuing certificates.</p>
+                    </div>
+                    <button class="ml-auto bg-yellow-500 text-white px-4 py-2 rounded-lg hover:bg-yellow-600">Renew Now</button>
+                </div>
+            </div>
+            {% endif %}
+            
+            <h1 class="text-3xl font-bold text-gray-800 mb-6">Welcome, {{ current_user.name }}!</h1>
+            
+            <div class="grid md:grid-cols-3 gap-6 mb-8">
+                <div class="bg-white p-6 rounded-xl shadow">
+                    <div class="flex items-center justify-between">
+                        <div>
+                            <p class="text-gray-500 text-sm">Status</p>
+                            <span class="inline-block px-3 py-1 rounded-full text-sm font-medium mt-1 status-{{ current_user.status }}">
+                                {{ current_user.status.replace('_', ' ').title() }}
+                            </span>
+                        </div>
+                        <div class="w-12 h-12 bg-blue-100 rounded-full flex items-center justify-center">
+                            <i class="fas fa-user-check text-blue-600"></i>
+                        </div>
+                    </div>
+                </div>
+                <div class="bg-white p-6 rounded-xl shadow">
+                    <div class="flex items-center justify-between">
+                        <div>
+                            <p class="text-gray-500 text-sm">Courses</p>
+                            <p class="text-2xl font-bold text-gray-800">{{ courses|length }}</p>
+                        </div>
+                        <div class="w-12 h-12 bg-green-100 rounded-full flex items-center justify-center">
+                            <i class="fas fa-book text-green-600"></i>
+                        </div>
+                    </div>
+                </div>
+                <div class="bg-white p-6 rounded-xl shadow">
+                    <div class="flex items-center justify-between">
+                        <div>
+                            <p class="text-gray-500 text-sm">Certificates Issued</p>
+                            <p class="text-2xl font-bold text-gray-800">{{ certificates|length }}</p>
+                        </div>
+                        <div class="w-12 h-12 bg-purple-100 rounded-full flex items-center justify-center">
+                            <i class="fas fa-certificate text-purple-600"></i>
+                        </div>
+                    </div>
+                </div>
+            </div>
+            
+            {% if current_user.status == 'applied' %}
+            <div class="bg-white p-8 rounded-xl shadow text-center">
+                <div class="w-20 h-20 bg-yellow-100 rounded-full flex items-center justify-center mx-auto mb-4">
+                    <i class="fas fa-clock text-4xl text-yellow-500"></i>
+                </div>
+                <h2 class="text-2xl font-bold text-gray-800 mb-2">Application Under Review</h2>
+                <p class="text-gray-600 mb-4">Your application is being reviewed by our team. You will be notified once it's approved.</p>
+            </div>
+            
+            {% elif current_user.status == 'pending_payment' %}
+            <div class="bg-white p-8 rounded-xl shadow text-center">
+                <div class="w-20 h-20 bg-blue-100 rounded-full flex items-center justify-center mx-auto mb-4">
+                    <i class="fas fa-credit-card text-4xl text-blue-500"></i>
+                </div>
+                <h2 class="text-2xl font-bold text-gray-800 mb-2">Payment Required</h2>
+                <p class="text-gray-600 mb-4">Your application has been approved! Please complete your payment to proceed.</p>
+                <a href="{{ url_for('payment') }}" class="inline-block bg-red-700 text-white px-8 py-3 rounded-lg font-semibold hover:bg-red-800 transition">
+                    Proceed to Payment
+                </a>
+            </div>
+            
+            {% elif current_user.status == 'active' %}
+            <div class="bg-white p-8 rounded-xl shadow">
+                <h2 class="text-2xl font-bold text-gray-800 mb-4">Submit Your Training Materials</h2>
+                <p class="text-gray-600 mb-6">To become accredited, please submit your course materials for review.</p>
+                <a href="{{ url_for('new_course') }}" class="inline-block bg-red-700 text-white px-8 py-3 rounded-lg font-semibold hover:bg-red-800 transition">
+                    <i class="fas fa-plus mr-2"></i>Submit New Course
+                </a>
+            </div>
+            
+            {% elif current_user.status == 'accredited' %}
+            <div class="bg-white p-8 rounded-xl shadow mb-6">
+                <div class="flex items-center space-x-4 mb-4">
+                    <div class="w-16 h-16 bg-green-100 rounded-full flex items-center justify-center">
+                        <i class="fas fa-check-circle text-3xl text-green-500"></i>
+                    </div>
+                    <div>
+                        <h2 class="text-2xl font-bold text-gray-800">You're Accredited!</h2>
+                        <p class="text-gray-600">Accreditation #: {{ current_user.accreditation_number }}</p>
+                    </div>
+                </div>
+                <div class="flex space-x-4">
+                    <a href="{{ url_for('issue_certificate') }}" class="bg-red-700 text-white px-6 py-3 rounded-lg font-semibold hover:bg-red-800 transition">
+                        <i class="fas fa-certificate mr-2"></i>Issue Certificate
+                    </a>
+                    <a href="{{ url_for('new_course') }}" class="bg-gray-100 text-gray-700 px-6 py-3 rounded-lg font-semibold hover:bg-gray-200 transition">
+                        <i class="fas fa-plus mr-2"></i>Add Course
+                    </a>
+                </div>
+            </div>
+            
+            {% if certificates %}
+            <div class="bg-white p-6 rounded-xl shadow">
+                <h3 class="text-xl font-bold text-gray-800 mb-4">Recent Certificates</h3>
+                <div class="overflow-x-auto">
+                    <table class="w-full">
+                        <thead class="bg-gray-50">
+                            <tr>
+                                <th class="px-4 py-3 text-left text-sm font-semibold text-gray-600">Certificate ID</th>
+                                <th class="px-4 py-3 text-left text-sm font-semibold text-gray-600">Student</th>
+                                <th class="px-4 py-3 text-left text-sm font-semibold text-gray-600">Course</th>
+                                <th class="px-4 py-3 text-left text-sm font-semibold text-gray-600">Date</th>
+                                <th class="px-4 py-3 text-left text-sm font-semibold text-gray-600">Action</th>
+                            </tr>
+                        </thead>
+                        <tbody class="divide-y">
+                            {% for cert in certificates[-5:] %}
+                            <tr>
+                                <td class="px-4 py-3 text-sm font-mono">{{ cert.certificate_id }}</td>
+                                <td class="px-4 py-3 text-sm">{{ cert.student_name }}</td>
+                                <td class="px-4 py-3 text-sm">{{ cert.course.title }}</td>
+                                <td class="px-4 py-3 text-sm">{{ cert.issue_date.strftime('%Y-%m-%d') }}</td>
+                                <td class="px-4 py-3">
+                                    <a href="{{ url_for('download_certificate', cert_id=cert.certificate_id) }}" class="text-red-700 hover:underline text-sm">
+                                        <i class="fas fa-download"></i> Download
+                                    </a>
+                                </td>
+                            </tr>
+                            {% endfor %}
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+            {% endif %}
+            {% endif %}
+        </div>
+    </div>
+</div>
+{% endblock %}

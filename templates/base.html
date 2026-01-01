@@ -1,0 +1,63 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>{% block title %}International CPD Accreditation{% endblock %}</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <style>
+        .sidebar { min-height: calc(100vh - 64px); }
+        .status-applied { background-color: #fef3c7; color: #92400e; }
+        .status-pending_payment { background-color: #fef3c7; color: #92400e; }
+        .status-active { background-color: #dbeafe; color: #1e40af; }
+        .status-accredited { background-color: #d1fae5; color: #065f46; }
+        .status-suspended { background-color: #fee2e2; color: #991b1b; }
+        .status-rejected { background-color: #fee2e2; color: #991b1b; }
+        .status-pending { background-color: #fef3c7; color: #92400e; }
+        .status-approved { background-color: #d1fae5; color: #065f46; }
+        .status-changes_requested { background-color: #fef3c7; color: #92400e; }
+    </style>
+</head>
+<body class="bg-gray-100">
+    <nav class="bg-gradient-to-r from-red-700 to-red-800 text-white shadow-lg">
+        <div class="max-w-7xl mx-auto px-4">
+            <div class="flex justify-between h-16 items-center">
+                <a href="/" class="flex items-center space-x-3">
+                    <img src="/static/logo.png" alt="ICPD Logo" class="h-12 w-12">
+                    <span class="font-bold text-xl">International CPD</span>
+                </a>
+                <div class="flex items-center space-x-4">
+                    {% if current_user.is_authenticated %}
+                        <span class="hidden md:inline">{{ current_user.name }}</span>
+                        <a href="{{ url_for('logout') }}" class="bg-white text-red-700 px-4 py-2 rounded-lg hover:bg-gray-100 transition">Logout</a>
+                    {% else %}
+                        <a href="{{ url_for('login') }}" class="hover:text-gray-200">Login</a>
+                        <a href="{{ url_for('register') }}" class="bg-white text-red-700 px-4 py-2 rounded-lg hover:bg-gray-100 transition">Register</a>
+                    {% endif %}
+                </div>
+            </div>
+        </div>
+    </nav>
+
+    {% with messages = get_flashed_messages(with_categories=true) %}
+        {% if messages %}
+            <div class="max-w-7xl mx-auto px-4 mt-4">
+                {% for category, message in messages %}
+                    <div class="p-4 rounded-lg mb-2 {% if category == 'error' %}bg-red-100 text-red-700{% elif category == 'success' %}bg-green-100 text-green-700{% elif category == 'warning' %}bg-yellow-100 text-yellow-700{% else %}bg-blue-100 text-blue-700{% endif %}">
+                        {{ message }}
+                    </div>
+                {% endfor %}
+            </div>
+        {% endif %}
+    {% endwith %}
+
+    {% block content %}{% endblock %}
+
+    <footer class="bg-gray-800 text-white py-6 mt-8">
+        <div class="max-w-7xl mx-auto px-4 text-center">
+            <p>&copy; 2024 International CPD. All rights reserved.</p>
+        </div>
+    </footer>
+</body>
+</html>

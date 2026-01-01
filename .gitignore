@@ -1,0 +1,22 @@
+# Python-generated files
+__pycache__/
+*.py[oc]
+build/
+dist/
+wheels/
+*.egg-info
+
+# Virtual environments
+.venv
+.pythonlibs/
+
+# Application files
+uploads/
+static/qrcodes/
+*.db
+instance/
+.webassets-cache
+*.log
+
+# OS files
+.DS_Store

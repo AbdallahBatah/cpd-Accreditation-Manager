@@ -1,0 +1,281 @@
+{% extends "base.html" %}
+
+{% block title %}Admin Dashboard - International CPD{% endblock %}
+
+{% block content %}
+<div class="max-w-7xl mx-auto px-4 py-8">
+    <div class="flex gap-8">
+        <div class="sidebar bg-white w-64 shadow-lg p-6 hidden lg:block">
+            <div class="mb-8">
+                <div class="text-center">
+                    <div class="w-20 h-20 bg-blue-100 rounded-full flex items-center justify-center mx-auto mb-3">
+                        <i class="fas fa-user-shield text-3xl text-blue-700"></i>
+                    </div>
+                    <h3 class="font-semibold text-gray-800">{{ current_user.name }}</h3>
+                    <span class="inline-block px-3 py-1 rounded-full text-xs font-medium mt-2 bg-blue-100 text-blue-800">
+                        Administrator
+                    </span>
+                </div>
+            </div>
+            
+            <nav class="space-y-2">
+                <a href="{{ url_for('admin_dashboard') }}" class="flex items-center space-x-3 px-4 py-3 rounded-lg bg-blue-50 text-blue-700">
+                    <i class="fas fa-tachometer-alt w-5"></i>
+                    <span>Dashboard</span>
+                </a>
+                <a href="{{ url_for('manage_resources') }}" class="flex items-center space-x-3 px-4 py-3 rounded-lg hover:bg-gray-100 text-gray-700">
+                    <i class="fas fa-folder w-5"></i>
+                    <span>Resources</span>
+                </a>
+            </nav>
+        </div>
+        
+        <div class="flex-1">
+            <h1 class="text-3xl font-bold text-gray-800 mb-6">Admin Dashboard</h1>
+            
+            <div class="grid md:grid-cols-4 gap-4 mb-8">
+                <div class="bg-white p-6 rounded-xl shadow">
+                    <div class="flex items-center justify-between">
+                        <div>
+                            <p class="text-gray-500 text-sm">Pending Applications</p>
+                            <p class="text-3xl font-bold text-yellow-600">{{ applied_users|length }}</p>
+                        </div>
+                        <div class="w-12 h-12 bg-yellow-100 rounded-full flex items-center justify-center">
+                            <i class="fas fa-user-clock text-yellow-600"></i>
+                        </div>
+                    </div>
+                </div>
+                <div class="bg-white p-6 rounded-xl shadow">
+                    <div class="flex items-center justify-between">
+                        <div>
+                            <p class="text-gray-500 text-sm">Pending Payment</p>
+                            <p class="text-3xl font-bold text-blue-600">{{ pending_payment|length }}</p>
+                        </div>
+                        <div class="w-12 h-12 bg-blue-100 rounded-full flex items-center justify-center">
+                            <i class="fas fa-credit-card text-blue-600"></i>
+                        </div>
+                    </div>
+                </div>
+                <div class="bg-white p-6 rounded-xl shadow">
+                    <div class="flex items-center justify-between">
+                        <div>
+                            <p class="text-gray-500 text-sm">Active Trainers</p>
+                            <p class="text-3xl font-bold text-green-600">{{ active_users|length }}</p>
+                        </div>
+                        <div class="w-12 h-12 bg-green-100 rounded-full flex items-center justify-center">
+                            <i class="fas fa-user-check text-green-600"></i>
+                        </div>
+                    </div>
+                </div>
+                <div class="bg-white p-6 rounded-xl shadow">
+                    <div class="flex items-center justify-between">
+                        <div>
+                            <p class="text-gray-500 text-sm">Pending Courses</p>
+                            <p class="text-3xl font-bold text-purple-600">{{ pending_courses|length }}</p>
+                        </div>
+                        <div class="w-12 h-12 bg-purple-100 rounded-full flex items-center justify-center">
+                            <i class="fas fa-book text-purple-600"></i>
+                        </div>
+                    </div>
+                </div>
+            </div>
+            
+            {% if applied_users %}
+            <div class="bg-white rounded-xl shadow mb-6">
+                <div class="p-4 border-b">
+                    <h2 class="text-xl font-bold text-gray-800">New Applications</h2>
+                </div>
+                <div class="overflow-x-auto">
+                    <table class="w-full">
+                        <thead class="bg-gray-50">
+                            <tr>
+                                <th class="px-4 py-3 text-left text-sm font-semibold text-gray-600">Name</th>
+                                <th class="px-4 py-3 text-left text-sm font-semibold text-gray-600">Email</th>
+                                <th class="px-4 py-3 text-left text-sm font-semibold text-gray-600">Organization</th>
+                                <th class="px-4 py-3 text-left text-sm font-semibold text-gray-600">Expert</th>
+                                <th class="px-4 py-3 text-left text-sm font-semibold text-gray-600">Actions</th>
+                            </tr>
+                        </thead>
+                        <tbody class="divide-y">
+                            {% for user in applied_users %}
+                            <tr class="hover:bg-gray-50">
+                                <td class="px-4 py-3">{{ user.name }}</td>
+                                <td class="px-4 py-3">{{ user.email }}</td>
+                                <td class="px-4 py-3">{{ user.organization or '-' }}</td>
+                                <td class="px-4 py-3">
+                                    {% if user.is_expert %}
+                                    <span class="bg-purple-100 text-purple-700 px-2 py-1 rounded text-xs">Yes</span>
+                                    {% else %}
+                                    <span class="text-gray-400">No</span>
+                                    {% endif %}
+                                </td>
+                                <td class="px-4 py-3 space-x-2">
+                                    <a href="{{ url_for('approve_user', user_id=user.id) }}" 
+                                        class="bg-green-500 text-white px-3 py-1 rounded text-sm hover:bg-green-600">
+                                        Approve
+                                    </a>
+                                    <a href="{{ url_for('reject_user', user_id=user.id) }}" 
+                                        class="bg-red-500 text-white px-3 py-1 rounded text-sm hover:bg-red-600">
+                                        Reject
+                                    </a>
+                                </td>
+                            </tr>
+                            {% endfor %}
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+            {% endif %}
+            
+            {% if pending_payment %}
+            <div class="bg-white rounded-xl shadow mb-6">
+                <div class="p-4 border-b">
+                    <h2 class="text-xl font-bold text-gray-800">Pending Payment</h2>
+                </div>
+                <div class="overflow-x-auto">
+                    <table class="w-full">
+                        <thead class="bg-gray-50">
+                            <tr>
+                                <th class="px-4 py-3 text-left text-sm font-semibold text-gray-600">Name</th>
+                                <th class="px-4 py-3 text-left text-sm font-semibold text-gray-600">Email</th>
+                                <th class="px-4 py-3 text-left text-sm font-semibold text-gray-600">Actions</th>
+                            </tr>
+                        </thead>
+                        <tbody class="divide-y">
+                            {% for user in pending_payment %}
+                            <tr class="hover:bg-gray-50">
+                                <td class="px-4 py-3">{{ user.name }}</td>
+                                <td class="px-4 py-3">{{ user.email }}</td>
+                                <td class="px-4 py-3">
+                                    <a href="{{ url_for('vip_override', user_id=user.id) }}" 
+                                        class="bg-purple-500 text-white px-3 py-1 rounded text-sm hover:bg-purple-600">
+                                        <i class="fas fa-crown mr-1"></i>VIP Override
+                                    </a>
+                                </td>
+                            </tr>
+                            {% endfor %}
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+            {% endif %}
+            
+            {% if pending_courses %}
+            <div class="bg-white rounded-xl shadow mb-6">
+                <div class="p-4 border-b">
+                    <h2 class="text-xl font-bold text-gray-800">Courses Pending Review</h2>
+                </div>
+                <div class="overflow-x-auto">
+                    <table class="w-full">
+                        <thead class="bg-gray-50">
+                            <tr>
+                                <th class="px-4 py-3 text-left text-sm font-semibold text-gray-600">Course</th>
+                                <th class="px-4 py-3 text-left text-sm font-semibold text-gray-600">Trainer</th>
+                                <th class="px-4 py-3 text-left text-sm font-semibold text-gray-600">Course #</th>
+                                <th class="px-4 py-3 text-left text-sm font-semibold text-gray-600">Materials</th>
+                                <th class="px-4 py-3 text-left text-sm font-semibold text-gray-600">Actions</th>
+                            </tr>
+                        </thead>
+                        <tbody class="divide-y">
+                            {% for course in pending_courses %}
+                            <tr class="hover:bg-gray-50">
+                                <td class="px-4 py-3">
+                                    <div class="font-medium">{{ course.title }}</div>
+                                    <div class="text-sm text-gray-500">{{ course.objectives[:50] if course.objectives else '-' }}...</div>
+                                </td>
+                                <td class="px-4 py-3">{{ course.trainer.name }}</td>
+                                <td class="px-4 py-3 font-mono text-sm">{{ course.course_number }}</td>
+                                <td class="px-4 py-3">
+                                    <div class="flex space-x-1">
+                                        {% if course.handouts_file %}<span class="w-2 h-2 bg-green-500 rounded-full" title="Handouts"></span>{% endif %}
+                                        {% if course.cv_file %}<span class="w-2 h-2 bg-green-500 rounded-full" title="CV"></span>{% endif %}
+                                        {% if course.evaluation_file %}<span class="w-2 h-2 bg-green-500 rounded-full" title="Evaluation"></span>{% endif %}
+                                    </div>
+                                </td>
+                                <td class="px-4 py-3 space-x-2">
+                                    <a href="{{ url_for('approve_course', course_id=course.id) }}" 
+                                        class="bg-green-500 text-white px-3 py-1 rounded text-sm hover:bg-green-600">
+                                        Approve
+                                    </a>
+                                    <button onclick="showNotesModal({{ course.id }})" 
+                                        class="bg-yellow-500 text-white px-3 py-1 rounded text-sm hover:bg-yellow-600">
+                                        Request Changes
+                                    </button>
+                                </td>
+                            </tr>
+                            {% endfor %}
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+            {% endif %}
+            
+            <div class="bg-white rounded-xl shadow">
+                <div class="p-4 border-b">
+                    <h2 class="text-xl font-bold text-gray-800">All Trainers</h2>
+                </div>
+                <div class="overflow-x-auto">
+                    <table class="w-full">
+                        <thead class="bg-gray-50">
+                            <tr>
+                                <th class="px-4 py-3 text-left text-sm font-semibold text-gray-600">Name</th>
+                                <th class="px-4 py-3 text-left text-sm font-semibold text-gray-600">Email</th>
+                                <th class="px-4 py-3 text-left text-sm font-semibold text-gray-600">Status</th>
+                                <th class="px-4 py-3 text-left text-sm font-semibold text-gray-600">Accreditation #</th>
+                                <th class="px-4 py-3 text-left text-sm font-semibold text-gray-600">Expiry</th>
+                            </tr>
+                        </thead>
+                        <tbody class="divide-y">
+                            {% for user in all_trainers %}
+                            <tr class="hover:bg-gray-50">
+                                <td class="px-4 py-3">{{ user.name }}</td>
+                                <td class="px-4 py-3">{{ user.email }}</td>
+                                <td class="px-4 py-3">
+                                    <span class="px-2 py-1 rounded-full text-xs font-medium status-{{ user.status }}">
+                                        {{ user.status.replace('_', ' ').title() }}
+                                    </span>
+                                </td>
+                                <td class="px-4 py-3 font-mono text-sm">{{ user.accreditation_number or '-' }}</td>
+                                <td class="px-4 py-3 text-sm">
+                                    {% if user.subscription_expiry %}
+                                        {{ user.subscription_expiry.strftime('%Y-%m-%d') }}
+                                    {% else %}
+                                        -
+                                    {% endif %}
+                                </td>
+                            </tr>
+                            {% endfor %}
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<div id="notesModal" class="hidden fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50">
+    <div class="bg-white rounded-xl p-6 w-full max-w-md">
+        <h3 class="text-xl font-bold mb-4">Request Changes</h3>
+        <form id="notesForm" method="POST">
+            <textarea name="notes" rows="4" required placeholder="Describe what changes are needed..."
+                class="w-full px-4 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-red-500 mb-4"></textarea>
+            <div class="flex justify-end space-x-3">
+                <button type="button" onclick="hideNotesModal()" 
+                    class="px-4 py-2 bg-gray-200 rounded-lg hover:bg-gray-300">Cancel</button>
+                <button type="submit" 
+                    class="px-4 py-2 bg-yellow-500 text-white rounded-lg hover:bg-yellow-600">Send Request</button>
+            </div>
+        </form>
+    </div>
+</div>
+
+<script>
+function showNotesModal(courseId) {
+    document.getElementById('notesModal').classList.remove('hidden');
+    document.getElementById('notesForm').action = '/admin/course/' + courseId + '/request-changes';
+}
+function hideNotesModal() {
+    document.getElementById('notesModal').classList.add('hidden');
+}
+</script>
+{% endblock %}
