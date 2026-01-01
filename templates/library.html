@@ -22,10 +22,14 @@
                     {% if resource.description %}
                     <p class="text-gray-600 text-sm mb-4">{{ resource.description }}</p>
                     {% endif %}
+                    {% if resource.file_path %}
                     <a href="{{ url_for('download_file', filename='resources/' + resource.file_path.split('/')[-1]) }}" 
                         class="text-red-700 font-semibold hover:underline inline-flex items-center">
                         <i class="fas fa-download mr-2"></i>Download
                     </a>
+                    {% else %}
+                    <span class="text-gray-400 text-sm">Template coming soon</span>
+                    {% endif %}
                 </div>
                 {% endfor %}
             </div>
