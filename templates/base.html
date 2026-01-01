@@ -29,8 +29,27 @@
                 </a>
                 <div class="flex items-center space-x-4">
                     {% if current_user.is_authenticated %}
-                        <span class="hidden md:inline">{{ current_user.name }}</span>
-                        <a href="{{ url_for('logout') }}" class="bg-white text-red-700 px-4 py-2 rounded-lg hover:bg-gray-100 transition">Logout</a>
+                        <div class="relative group">
+                            <a href="{{ url_for('profile') }}" class="flex items-center space-x-2 hover:text-gray-200 cursor-pointer">
+                                <div class="w-8 h-8 bg-white text-red-700 rounded-full flex items-center justify-center font-bold">
+                                    {{ current_user.name[0].upper() }}
+                                </div>
+                                <span class="hidden md:inline">{{ current_user.name }}</span>
+                                <i class="fas fa-chevron-down text-xs hidden md:inline"></i>
+                            </a>
+                            <div class="absolute right-0 mt-2 w-48 bg-white rounded-lg shadow-lg py-2 hidden group-hover:block z-50">
+                                <a href="{{ url_for('profile') }}" class="block px-4 py-2 text-gray-700 hover:bg-gray-100">
+                                    <i class="fas fa-user mr-2"></i>My Profile
+                                </a>
+                                <a href="{{ url_for('dashboard') }}" class="block px-4 py-2 text-gray-700 hover:bg-gray-100">
+                                    <i class="fas fa-tachometer-alt mr-2"></i>Dashboard
+                                </a>
+                                <hr class="my-2">
+                                <a href="{{ url_for('logout') }}" class="block px-4 py-2 text-red-600 hover:bg-gray-100">
+                                    <i class="fas fa-sign-out-alt mr-2"></i>Logout
+                                </a>
+                            </div>
+                        </div>
                     {% else %}
                         <a href="{{ url_for('login') }}" class="hover:text-gray-200">Login</a>
                         <a href="{{ url_for('register') }}" class="bg-white text-red-700 px-4 py-2 rounded-lg hover:bg-gray-100 transition">Register</a>
