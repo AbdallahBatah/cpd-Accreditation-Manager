@@ -1,0 +1,172 @@
+{% extends "base.html" %}
+{% block title %}Review Accreditation - International CPD{% endblock %}
+{% block content %}
+<div class="max-w-4xl mx-auto px-4 py-8">
+    <div class="mb-6 flex justify-between items-center">
+        <a href="{{ url_for('admin_accreditations') }}" class="text-blue-600 hover:underline text-sm">
+            <i class="fas fa-arrow-left mr-1"></i>Back to Accreditations
+        </a>
+        {% if application.status == 'pending' or application.status == 'changes_requested' %}
+        <div class="flex space-x-3">
+            <a href="{{ url_for('admin_approve_accreditation', app_id=application.id) }}"
+                class="bg-green-500 text-white px-4 py-2 rounded-lg hover:bg-green-600 text-sm">
+                <i class="fas fa-check mr-1"></i>Approve
+            </a>
+            <button onclick="document.getElementById('changesModal').classList.remove('hidden')"
+                class="bg-yellow-500 text-white px-4 py-2 rounded-lg hover:bg-yellow-600 text-sm">
+                <i class="fas fa-edit mr-1"></i>Request Changes
+            </button>
+            <button onclick="document.getElementById('rejectModal').classList.remove('hidden')"
+                class="bg-red-500 text-white px-4 py-2 rounded-lg hover:bg-red-600 text-sm">
+                <i class="fas fa-times mr-1"></i>Reject
+            </button>
+        </div>
+        {% endif %}
+    </div>
+
+    <div class="bg-white p-8 rounded-xl shadow">
+        <div class="flex items-start justify-between mb-6 pb-6 border-b">
+            <div class="flex items-center space-x-4">
+                {% if application.app_type == 'conference' %}
+                <div class="w-14 h-14 bg-blue-100 rounded-full flex items-center justify-center">
+                    <i class="fas fa-microphone-alt text-2xl text-blue-600"></i>
+                </div>
+                {% elif application.app_type == 'trainer' %}
+                <div class="w-14 h-14 bg-green-100 rounded-full flex items-center justify-center">
+                    <i class="fas fa-chalkboard-teacher text-2xl text-green-600"></i>
+                </div>
+                {% else %}
+                <div class="w-14 h-14 bg-purple-100 rounded-full flex items-center justify-center">
+                    <i class="fas fa-laptop text-2xl text-purple-600"></i>
+                </div>
+                {% endif %}
+                <div>
+                    <h1 class="text-2xl font-bold text-gray-800">{{ application.title }}</h1>
+                    <p class="text-gray-500">{{ application.app_type.replace('_', ' ').title() }} • By {{ application.trainer.name }} • {{ application.created_at.strftime('%d %B %Y') }}</p>
+                </div>
+            </div>
+            <span class="px-4 py-2 rounded-full text-sm font-semibold
+                {% if application.status == 'approved' %}bg-green-100 text-green-700
+                {% elif application.status == 'rejected' %}bg-red-100 text-red-700
+                {% elif application.status == 'changes_requested' %}bg-yellow-100 text-yellow-700
+                {% else %}bg-gray-100 text-gray-600{% endif %}">
+                {{ application.status.replace('_', ' ').title() }}
+            </span>
+        </div>
+
+        {% if application.admin_notes %}
+        <div class="mb-6 p-4 bg-yellow-50 border border-yellow-200 rounded-lg">
+            <h3 class="font-semibold text-yellow-800 mb-1"><i class="fas fa-comment-alt mr-2"></i>Previous Admin Notes</h3>
+            <p class="text-yellow-700 text-sm">{{ application.admin_notes }}</p>
+        </div>
+        {% endif %}
+
+        <div class="grid md:grid-cols-2 gap-6">
+            {% macro field(label, value) %}
+            {% if value %}
+            <div>
+                <p class="text-xs font-semibold text-gray-500 uppercase tracking-wide mb-1">{{ label }}</p>
+                <p class="text-gray-800">{{ value }}</p>
+            </div>
+            {% endif %}
+            {% endmacro %}
+
+            {{ field("Description", application.description) }}
+            {{ field("Target Audience", application.target_audience) }}
+            {{ field("CPD Hours Claimed", application.cpd_hours ~ " hours" if application.cpd_hours else None) }}
+
+            {% if application.app_type == 'conference' %}
+            {{ field("Start Date", application.conference_date) }}
+            {{ field("End Date", application.conference_end_date) }}
+            {{ field("Venue / Platform", application.venue) }}
+            {{ field("Online Event", "Yes" if application.is_online else "No") }}
+            {{ field("Expected Attendees", application.expected_attendees) }}
+            {{ field("Organizing Body", application.organizing_body) }}
+            {{ field("Conference Website", application.conference_website) }}
+            {% elif application.app_type == 'trainer' %}
+            {{ field("Area of Expertise", application.area_of_expertise) }}
+            {{ field("Years of Experience", application.years_experience ~ " years" if application.years_experience else None) }}
+            {{ field("LinkedIn Profile", application.linkedin_profile) }}
+            {{ field("Qualifications", application.qualifications_summary) }}
+            {{ field("Training Methodology", application.training_methodology) }}
+            {% elif application.app_type == 'online_course' %}
+            {{ field("Platform", application.platform_name) }}
+            {{ field("Course URL", application.course_url) }}
+            {{ field("Total Duration", application.course_duration_hours ~ " hours" if application.course_duration_hours else None) }}
+            {{ field("Delivery Format", application.delivery_format.replace('_', ' ').title() if application.delivery_format else None) }}
+            {{ field("Assessment Methods", application.assessment_methods) }}
+            {% endif %}
+        </div>
+
+        {% if application.objectives %}
+        <div class="mt-6">
+            <p class="text-xs font-semibold text-gray-500 uppercase tracking-wide mb-2">Learning Objectives / Outcomes</p>
+            <p class="text-gray-800 whitespace-pre-line bg-gray-50 p-4 rounded-lg">{{ application.objectives }}</p>
+        </div>
+        {% endif %}
+
+        {% if application.app_type == 'conference' and application.speakers_summary %}
+        <div class="mt-6">
+            <p class="text-xs font-semibold text-gray-500 uppercase tracking-wide mb-2">Speakers Summary</p>
+            <p class="text-gray-800 whitespace-pre-line bg-gray-50 p-4 rounded-lg">{{ application.speakers_summary }}</p>
+        </div>
+        {% endif %}
+
+        <div class="mt-6 pt-6 border-t">
+            <p class="text-xs font-semibold text-gray-500 uppercase tracking-wide mb-3">Uploaded Documents</p>
+            <div class="grid md:grid-cols-3 gap-3">
+                {% set file_fields = [
+                    ('agenda_file', 'Conference Agenda'),
+                    ('speaker_profiles_file', 'Speaker Profiles'),
+                    ('qualifications_file', 'Qualifications'),
+                    ('sample_materials_file', 'Sample Materials'),
+                    ('references_file', 'References'),
+                    ('syllabus_file', 'Course Syllabus'),
+                    ('course_materials_file', 'Course Materials'),
+                    ('certificate_sample_file', 'Certificate Sample')
+                ] %}
+                {% for field_name, label in file_fields %}
+                {% set file_val = application|attr(field_name) %}
+                {% if file_val %}
+                <a href="/uploads/{{ file_val }}"
+                    class="flex items-center space-x-2 p-3 bg-blue-50 rounded-lg hover:bg-blue-100 text-blue-700 text-sm" target="_blank">
+                    <i class="fas fa-download"></i>
+                    <span>{{ label }}</span>
+                </a>
+                {% endif %}
+                {% endfor %}
+            </div>
+        </div>
+    </div>
+</div>
+
+<div id="changesModal" class="hidden fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50">
+    <div class="bg-white rounded-xl p-6 w-full max-w-md">
+        <h3 class="text-xl font-bold mb-4">Request Changes</h3>
+        <form method="POST" action="{{ url_for('admin_accreditation_changes', app_id=application.id) }}">
+            <textarea name="notes" rows="4" required placeholder="Describe what changes are needed..."
+                class="w-full px-4 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-yellow-500 mb-4"></textarea>
+            <div class="flex justify-end space-x-3">
+                <button type="button" onclick="document.getElementById('changesModal').classList.add('hidden')"
+                    class="px-4 py-2 bg-gray-200 rounded-lg hover:bg-gray-300">Cancel</button>
+                <button type="submit" class="px-4 py-2 bg-yellow-500 text-white rounded-lg hover:bg-yellow-600">Send Request</button>
+            </div>
+        </form>
+    </div>
+</div>
+
+<div id="rejectModal" class="hidden fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50">
+    <div class="bg-white rounded-xl p-6 w-full max-w-md">
+        <h3 class="text-xl font-bold mb-4">Reject Application</h3>
+        <form method="POST" action="{{ url_for('admin_reject_accreditation', app_id=application.id) }}">
+            <textarea name="notes" rows="4" required placeholder="Provide a reason for rejection..."
+                class="w-full px-4 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-red-500 mb-4"></textarea>
+            <div class="flex justify-end space-x-3">
+                <button type="button" onclick="document.getElementById('rejectModal').classList.add('hidden')"
+                    class="px-4 py-2 bg-gray-200 rounded-lg hover:bg-gray-300">Cancel</button>
+                <button type="submit" class="px-4 py-2 bg-red-500 text-white rounded-lg hover:bg-red-600">Reject</button>
+            </div>
+        </form>
+    </div>
+</div>
+{% endblock %}

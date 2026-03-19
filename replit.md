@@ -64,3 +64,7 @@ python app.py
 
 ## Recent Changes
 - Initial implementation completed on January 1, 2026
+- Three accreditation categories added: Conference, Trainer, Online Course — each with dedicated submission forms and admin review workflow
+- AccreditationApplication model with type-specific fields; admin dashboard shows pending accreditations
+- Sidebar updated with "Accreditations" link for trainers; admin sidebar includes Accreditations page
+- Admin can approve, reject, or request changes on accreditation applications with notes

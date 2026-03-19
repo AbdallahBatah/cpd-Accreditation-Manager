@@ -129,6 +129,57 @@ class Resource(db.Model):
     created_at = db.Column(db.DateTime, default=datetime.utcnow)
 
 
+class AccreditationApplication(db.Model):
+    __tablename__ = 'accreditation_applications'
+    id = db.Column(db.Integer, primary_key=True)
+    trainer_id = db.Column(db.Integer, db.ForeignKey('users.id'), nullable=False)
+    app_type = db.Column(db.String(30), nullable=False)  # conference, trainer, online_course
+    status = db.Column(db.String(30), default='pending')  # pending, approved, rejected, changes_requested
+    admin_notes = db.Column(db.Text)
+    created_at = db.Column(db.DateTime, default=datetime.utcnow)
+
+    # Common fields
+    title = db.Column(db.String(300), nullable=False)
+    description = db.Column(db.Text)
+    objectives = db.Column(db.Text)
+    target_audience = db.Column(db.Text)
+    cpd_hours = db.Column(db.Float)
+
+    # Conference-specific
+    conference_date = db.Column(db.String(100))
+    conference_end_date = db.Column(db.String(100))
+    venue = db.Column(db.String(300))
+    is_online = db.Column(db.Boolean, default=False)
+    expected_attendees = db.Column(db.Integer)
+    organizing_body = db.Column(db.String(300))
+    conference_website = db.Column(db.String(300))
+    speakers_summary = db.Column(db.Text)
+    agenda_file = db.Column(db.String(255))
+    speaker_profiles_file = db.Column(db.String(255))
+
+    # Trainer-specific
+    area_of_expertise = db.Column(db.String(300))
+    years_experience = db.Column(db.Integer)
+    qualifications_summary = db.Column(db.Text)
+    linkedin_profile = db.Column(db.String(300))
+    training_methodology = db.Column(db.Text)
+    qualifications_file = db.Column(db.String(255))
+    sample_materials_file = db.Column(db.String(255))
+    references_file = db.Column(db.String(255))
+
+    # Online course-specific
+    platform_name = db.Column(db.String(200))
+    course_url = db.Column(db.String(500))
+    course_duration_hours = db.Column(db.Float)
+    assessment_methods = db.Column(db.Text)
+    delivery_format = db.Column(db.String(100))
+    syllabus_file = db.Column(db.String(255))
+    certificate_sample_file = db.Column(db.String(255))
+    course_materials_file = db.Column(db.String(255))
+
+    trainer = db.relationship('User', backref='accreditation_applications')
+
+
 RESOURCE_CATEGORIES = [
     ('policies', 'Policies & Agreements'),
     ('course_info', 'Course Information'),
@@ -651,6 +702,120 @@ def library():
     return render_template('library.html', resources=resources)
 
 
+@app.route('/accreditation')
+@login_required
+def my_accreditations():
+    applications = AccreditationApplication.query.filter_by(trainer_id=current_user.id).order_by(AccreditationApplication.created_at.desc()).all()
+    return render_template('accreditation/my_accreditations.html', applications=applications)
+
+
+@app.route('/accreditation/conference/new', methods=['GET', 'POST'])
+@login_required
+def new_conference_accreditation():
+    if request.method == 'POST':
+        app_obj = AccreditationApplication(
+            trainer_id=current_user.id,
+            app_type='conference',
+            title=request.form.get('title'),
+            description=request.form.get('description'),
+            objectives=request.form.get('objectives'),
+            target_audience=request.form.get('target_audience'),
+            cpd_hours=float(request.form.get('cpd_hours')) if request.form.get('cpd_hours') else None,
+            conference_date=request.form.get('conference_date'),
+            conference_end_date=request.form.get('conference_end_date'),
+            venue=request.form.get('venue'),
+            is_online=request.form.get('is_online') == 'on',
+            expected_attendees=int(request.form.get('expected_attendees')) if request.form.get('expected_attendees') else None,
+            organizing_body=request.form.get('organizing_body'),
+            conference_website=request.form.get('conference_website'),
+            speakers_summary=request.form.get('speakers_summary'),
+        )
+        for field in ['agenda_file', 'speaker_profiles_file']:
+            file = request.files.get(field)
+            if file and file.filename and allowed_file(file.filename):
+                filename = secure_filename(f"{current_user.id}_{field}_{file.filename}")
+                filepath = os.path.join(app.config['UPLOAD_FOLDER'], filename)
+                file.save(filepath)
+                setattr(app_obj, field, filename)
+        db.session.add(app_obj)
+        db.session.commit()
+        flash('Conference accreditation application submitted!', 'success')
+        return redirect(url_for('my_accreditations'))
+    return render_template('accreditation/conference_form.html')
+
+
+@app.route('/accreditation/trainer/new', methods=['GET', 'POST'])
+@login_required
+def new_trainer_accreditation():
+    if request.method == 'POST':
+        app_obj = AccreditationApplication(
+            trainer_id=current_user.id,
+            app_type='trainer',
+            title=request.form.get('title'),
+            description=request.form.get('description'),
+            objectives=request.form.get('objectives'),
+            target_audience=request.form.get('target_audience'),
+            area_of_expertise=request.form.get('area_of_expertise'),
+            years_experience=int(request.form.get('years_experience')) if request.form.get('years_experience') else None,
+            qualifications_summary=request.form.get('qualifications_summary'),
+            linkedin_profile=request.form.get('linkedin_profile'),
+            training_methodology=request.form.get('training_methodology'),
+        )
+        for field in ['qualifications_file', 'sample_materials_file', 'references_file']:
+            file = request.files.get(field)
+            if file and file.filename and allowed_file(file.filename):
+                filename = secure_filename(f"{current_user.id}_{field}_{file.filename}")
+                filepath = os.path.join(app.config['UPLOAD_FOLDER'], filename)
+                file.save(filepath)
+                setattr(app_obj, field, filename)
+        db.session.add(app_obj)
+        db.session.commit()
+        flash('Trainer accreditation application submitted!', 'success')
+        return redirect(url_for('my_accreditations'))
+    return render_template('accreditation/trainer_form.html')
+
+
+@app.route('/accreditation/online-course/new', methods=['GET', 'POST'])
+@login_required
+def new_online_course_accreditation():
+    if request.method == 'POST':
+        app_obj = AccreditationApplication(
+            trainer_id=current_user.id,
+            app_type='online_course',
+            title=request.form.get('title'),
+            description=request.form.get('description'),
+            objectives=request.form.get('objectives'),
+            target_audience=request.form.get('target_audience'),
+            cpd_hours=float(request.form.get('cpd_hours')) if request.form.get('cpd_hours') else None,
+            platform_name=request.form.get('platform_name'),
+            course_url=request.form.get('course_url'),
+            course_duration_hours=float(request.form.get('course_duration_hours')) if request.form.get('course_duration_hours') else None,
+            assessment_methods=request.form.get('assessment_methods'),
+            delivery_format=request.form.get('delivery_format'),
+        )
+        for field in ['syllabus_file', 'certificate_sample_file', 'course_materials_file']:
+            file = request.files.get(field)
+            if file and file.filename and allowed_file(file.filename):
+                filename = secure_filename(f"{current_user.id}_{field}_{file.filename}")
+                filepath = os.path.join(app.config['UPLOAD_FOLDER'], filename)
+                file.save(filepath)
+                setattr(app_obj, field, filename)
+        db.session.add(app_obj)
+        db.session.commit()
+        flash('Online course accreditation application submitted!', 'success')
+        return redirect(url_for('my_accreditations'))
+    return render_template('accreditation/online_course_form.html')
+
+
+@app.route('/accreditation/<int:app_id>')
+@login_required
+def view_accreditation(app_id):
+    application = AccreditationApplication.query.get_or_404(app_id)
+    if application.trainer_id != current_user.id and current_user.role != 'admin':
+        abort(403)
+    return render_template('accreditation/view_application.html', application=application)
+
+
 @app.route('/admin')
 @login_required
 @admin_required
@@ -660,13 +825,78 @@ def admin_dashboard():
     active_users = User.query.filter_by(status='active').all()
     pending_courses = Course.query.filter_by(status='pending').all()
     all_trainers = User.query.filter_by(role='trainer').all()
+    pending_accreditations = AccreditationApplication.query.filter_by(status='pending').order_by(AccreditationApplication.created_at.desc()).all()
     
     return render_template('admin/dashboard.html',
                          applied_users=applied_users,
                          pending_payment=pending_payment,
                          active_users=active_users,
                          pending_courses=pending_courses,
-                         all_trainers=all_trainers)
+                         all_trainers=all_trainers,
+                         pending_accreditations=pending_accreditations)
+
+
+@app.route('/admin/accreditations')
+@login_required
+@admin_required
+def admin_accreditations():
+    status_filter = request.args.get('status', '')
+    type_filter = request.args.get('app_type', '')
+    search = request.args.get('search', '').strip()
+
+    q = AccreditationApplication.query
+    if status_filter:
+        q = q.filter(AccreditationApplication.status == status_filter)
+    if type_filter:
+        q = q.filter(AccreditationApplication.app_type == type_filter)
+    if search:
+        q = q.filter(AccreditationApplication.title.ilike(f'%{search}%'))
+    applications = q.order_by(AccreditationApplication.created_at.desc()).all()
+    return render_template('admin/accreditations.html', applications=applications,
+                           filters={'status': status_filter, 'app_type': type_filter, 'search': search})
+
+
+@app.route('/admin/accreditation/<int:app_id>')
+@login_required
+@admin_required
+def admin_view_accreditation(app_id):
+    application = AccreditationApplication.query.get_or_404(app_id)
+    return render_template('admin/view_accreditation.html', application=application)
+
+
+@app.route('/admin/accreditation/<int:app_id>/approve')
+@login_required
+@admin_required
+def admin_approve_accreditation(app_id):
+    application = AccreditationApplication.query.get_or_404(app_id)
+    application.status = 'approved'
+    db.session.commit()
+    flash(f'Accreditation "{application.title}" approved!', 'success')
+    return redirect(url_for('admin_accreditations'))
+
+
+@app.route('/admin/accreditation/<int:app_id>/reject', methods=['POST'])
+@login_required
+@admin_required
+def admin_reject_accreditation(app_id):
+    application = AccreditationApplication.query.get_or_404(app_id)
+    application.status = 'rejected'
+    application.admin_notes = request.form.get('notes', '')
+    db.session.commit()
+    flash(f'Accreditation "{application.title}" rejected.', 'info')
+    return redirect(url_for('admin_accreditations'))
+
+
+@app.route('/admin/accreditation/<int:app_id>/request-changes', methods=['POST'])
+@login_required
+@admin_required
+def admin_accreditation_changes(app_id):
+    application = AccreditationApplication.query.get_or_404(app_id)
+    application.status = 'changes_requested'
+    application.admin_notes = request.form.get('notes', '')
+    db.session.commit()
+    flash(f'Changes requested for "{application.title}".', 'info')
+    return redirect(url_for('admin_accreditations'))
 
 
 @app.route('/admin/users')
