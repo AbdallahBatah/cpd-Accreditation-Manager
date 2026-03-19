@@ -15,10 +15,13 @@
                 <form method="POST" class="space-y-6">
                     <div>
                         <label class="block text-sm font-medium text-gray-700 mb-2">Select Course *</label>
-                        <select name="course_id" required class="w-full px-4 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-red-500">
+                        <select name="course_id" id="course_select" required onchange="updateCPDHours()"
+                            class="w-full px-4 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-red-500">
                             <option value="">Choose a course</option>
                             {% for course in courses %}
-                            <option value="{{ course.id }}">{{ course.title }} ({{ course.course_number }})</option>
+                            <option value="{{ course.id }}" data-hours="{{ course.cpd_hours or '' }}">
+                                {{ course.title }} ({{ course.course_number }}){% if course.cpd_hours %} — {{ course.cpd_hours }} CPD hrs{% endif %}
+                            </option>
                             {% endfor %}
                         </select>
                     </div>
@@ -31,8 +34,16 @@
                     
                     <div>
                         <label class="block text-sm font-medium text-gray-700 mb-2">CPD Hours *</label>
-                        <input type="number" name="hours" step="0.5" min="0.5" required placeholder="e.g., 8"
-                            class="w-full px-4 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-red-500">
+                        <div class="relative">
+                            <input type="number" name="hours" id="hours_input" step="0.5" min="0.5" required placeholder="Select a course above"
+                                class="w-full px-4 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-red-500">
+                            <div id="hours_badge" class="hidden absolute right-3 top-1/2 -translate-y-1/2 text-xs bg-green-100 text-green-700 px-2 py-1 rounded-full font-medium">
+                                Auto-filled from course
+                            </div>
+                        </div>
+                        <p id="hours_note" class="text-xs text-gray-500 mt-1 hidden">
+                            <i class="fas fa-lock mr-1"></i>Fixed CPD hours set when this course was created. You can override if needed.
+                        </p>
                     </div>
                     
                     <div class="bg-gray-50 p-4 rounded-lg">
@@ -74,4 +85,26 @@
         </div>
     </div>
 </div>
+
+<script>
+const courseHours = {{ course_hours | tojson }};
+
+function updateCPDHours() {
+    const select = document.getElementById('course_select');
+    const hoursInput = document.getElementById('hours_input');
+    const hoursBadge = document.getElementById('hours_badge');
+    const hoursNote = document.getElementById('hours_note');
+    const courseId = select.value;
+
+    if (courseId && courseHours[courseId] !== undefined) {
+        hoursInput.value = courseHours[courseId];
+        hoursBadge.classList.remove('hidden');
+        hoursNote.classList.remove('hidden');
+    } else {
+        hoursInput.value = '';
+        hoursBadge.classList.add('hidden');
+        hoursNote.classList.add('hidden');
+    }
+}
+</script>
 {% endblock %}

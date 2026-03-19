@@ -97,6 +97,7 @@ class Course(db.Model):
     confidentiality_policy = db.Column(db.Boolean, default=False)
     health_safety_policy = db.Column(db.Boolean, default=False)
     admin_notes = db.Column(db.Text)
+    cpd_hours = db.Column(db.Float, default=None)
     created_at = db.Column(db.DateTime, default=datetime.utcnow)
     
     certificates = db.relationship('Certificate', backref='course', lazy=True)
@@ -321,12 +322,14 @@ def new_course():
         return redirect(url_for('dashboard'))
     
     if request.method == 'POST':
+        cpd_hours_val = request.form.get('cpd_hours')
         course = Course(
             trainer_id=current_user.id,
             title=request.form.get('title'),
             objectives=request.form.get('objectives'),
             target_audience=request.form.get('target_audience'),
             course_number=f"CPD-{uuid.uuid4().hex[:8].upper()}",
+            cpd_hours=float(cpd_hours_val) if cpd_hours_val else None,
             refund_policy=request.form.get('refund_policy') == 'on',
             cancellation_policy=request.form.get('cancellation_policy') == 'on',
             discrimination_policy=request.form.get('discrimination_policy') == 'on',
@@ -398,6 +401,7 @@ def edit_course(course_id):
 @accredited_required
 def issue_certificate():
     courses = Course.query.filter_by(trainer_id=current_user.id, status='approved').all()
+    course_hours = {str(c.id): c.cpd_hours for c in courses if c.cpd_hours is not None}
     
     if request.method == 'POST':
         course_id = request.form.get('course_id')
@@ -434,7 +438,7 @@ def issue_certificate():
         flash('Certificate issued successfully!', 'success')
         return redirect(url_for('download_certificate', cert_id=cert_id))
     
-    return render_template('issue_certificate.html', courses=courses)
+    return render_template('issue_certificate.html', courses=courses, course_hours=course_hours)
 
 
 @app.route('/certificates/bulk', methods=['GET', 'POST'])
@@ -462,15 +466,18 @@ def bulk_certificates():
             count = 0
             for row in reader:
                 student_name = row.get('name', row.get('Name', row.get('trainee_name', row.get('Trainee Name', '')))).strip()
-                hours_str = row.get('hours', row.get('Hours', row.get('cpd_hours', row.get('CPD Hours', '1')))).strip()
                 
                 if not student_name:
                     continue
                 
-                try:
-                    hours = float(hours_str)
-                except:
-                    hours = 1.0
+                if course.cpd_hours:
+                    hours = course.cpd_hours
+                else:
+                    hours_str = row.get('hours', row.get('Hours', row.get('cpd_hours', row.get('CPD Hours', '1')))).strip()
+                    try:
+                        hours = float(hours_str)
+                    except:
+                        hours = 1.0
                 
                 cert_id = f"CERT-{uuid.uuid4().hex[:10].upper()}"
                 
@@ -881,6 +888,8 @@ def admin_edit_course(course_id):
         course.target_audience = request.form.get('target_audience')
         course.status = request.form.get('status')
         course.course_number = request.form.get('course_number')
+        cpd_hours_val = request.form.get('cpd_hours')
+        course.cpd_hours = float(cpd_hours_val) if cpd_hours_val else None
         
         db.session.commit()
         flash(f'Course "{course.title}" updated!', 'success')
