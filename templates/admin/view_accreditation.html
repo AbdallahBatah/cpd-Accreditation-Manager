@@ -71,6 +71,12 @@
             {% endif %}
             {% endmacro %}
 
+            {% if application.training_type %}
+            <div class="md:col-span-2">
+                <p class="text-xs font-semibold text-gray-500 uppercase tracking-wide mb-1">Type of Training</p>
+                <span class="inline-block px-3 py-1 bg-indigo-100 text-indigo-700 rounded-full text-sm font-medium">{{ application.training_type }}</span>
+            </div>
+            {% endif %}
             {{ field("Description", application.description) }}
             {{ field("Target Audience", application.target_audience) }}
             {{ field("CPD Hours Claimed", application.cpd_hours ~ " hours" if application.cpd_hours else None) }}

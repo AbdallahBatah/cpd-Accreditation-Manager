@@ -144,6 +144,7 @@ class AccreditationApplication(db.Model):
     objectives = db.Column(db.Text)
     target_audience = db.Column(db.Text)
     cpd_hours = db.Column(db.Float)
+    training_type = db.Column(db.String(100))
 
     # Conference-specific
     conference_date = db.Column(db.String(100))
@@ -721,6 +722,7 @@ def new_conference_accreditation():
             objectives=request.form.get('objectives'),
             target_audience=request.form.get('target_audience'),
             cpd_hours=float(request.form.get('cpd_hours')) if request.form.get('cpd_hours') else None,
+            training_type=request.form.get('training_type'),
             conference_date=request.form.get('conference_date'),
             conference_end_date=request.form.get('conference_end_date'),
             venue=request.form.get('venue'),
@@ -755,6 +757,7 @@ def new_trainer_accreditation():
             description=request.form.get('description'),
             objectives=request.form.get('objectives'),
             target_audience=request.form.get('target_audience'),
+            training_type=request.form.get('training_type'),
             area_of_expertise=request.form.get('area_of_expertise'),
             years_experience=int(request.form.get('years_experience')) if request.form.get('years_experience') else None,
             qualifications_summary=request.form.get('qualifications_summary'),
