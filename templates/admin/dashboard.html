@@ -43,7 +43,12 @@
         </div>
         
         <div class="flex-1">
-            <h1 class="text-3xl font-bold text-gray-800 mb-6">Admin Dashboard</h1>
+            <div class="flex justify-between items-center mb-6 flex-wrap gap-3">
+                <h1 class="text-3xl font-bold text-gray-800">Admin Dashboard</h1>
+                <a href="{{ url_for('admin_add_user') }}" class="bg-blue-700 text-white px-6 py-3 rounded-lg font-semibold hover:bg-blue-800 shadow">
+                    <i class="fas fa-user-plus mr-2"></i>Add Trainer / Training Center
+                </a>
+            </div>
             
             <div class="grid md:grid-cols-4 gap-4 mb-8">
                 <div class="bg-white p-6 rounded-xl shadow">
@@ -172,6 +177,32 @@
             </div>
             {% endif %}
             
+            {% if pending_logos %}
+            <div class="bg-white rounded-xl shadow mb-6">
+                <div class="p-4 border-b">
+                    <h2 class="text-xl font-bold text-gray-800"><i class="fas fa-image text-amber-500 mr-2"></i>Logos Awaiting Approval</h2>
+                </div>
+                <div class="p-4 space-y-3">
+                    {% for u in pending_logos %}
+                    <div class="flex items-center gap-4 border rounded-lg p-3">
+                        <img src="/{{ u.pending_logo_path }}" alt="Pending logo" class="h-12 w-12 object-contain bg-gray-50 rounded border p-0.5">
+                        <div class="flex-1">
+                            <p class="font-medium text-gray-800">{{ u.name }}</p>
+                            <p class="text-sm text-gray-500">{{ u.email }}</p>
+                        </div>
+                        <form method="POST" action="{{ url_for('admin_approve_logo', user_id=u.id) }}">
+                            <button type="submit" class="bg-green-600 text-white px-3 py-1.5 rounded text-sm hover:bg-green-700"><i class="fas fa-check mr-1"></i>Approve</button>
+                        </form>
+                        <form method="POST" action="{{ url_for('admin_reject_logo', user_id=u.id) }}">
+                            <button type="submit" class="bg-red-600 text-white px-3 py-1.5 rounded text-sm hover:bg-red-700"><i class="fas fa-times mr-1"></i>Reject</button>
+                        </form>
+                        <a href="{{ url_for('admin_view_user', user_id=u.id) }}" class="text-blue-600 hover:underline text-sm">View</a>
+                    </div>
+                    {% endfor %}
+                </div>
+            </div>
+            {% endif %}
+
             {% if pending_accreditations %}
             <div class="bg-white rounded-xl shadow mb-6">
                 <div class="p-4 border-b flex justify-between items-center">

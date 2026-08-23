@@ -1,5 +1,6 @@
 import os
 import uuid
+from PIL import Image as PILImage
 import io
 import qrcode
 from datetime import datetime, timedelta
@@ -60,10 +61,21 @@ class User(UserMixin, db.Model):
     payment_method = db.Column(db.String(20))
     payment_completed = db.Column(db.Boolean, default=False)
     accreditation_number = db.Column(db.String(50))
+    entity_type = db.Column(db.String(20), default='trainer')  # trainer, center
+    accreditation_date = db.Column(db.DateTime)
+    accreditation_expiry = db.Column(db.DateTime)
+    account_status = db.Column(db.String(20), default='active')  # active, inactive, payment_due
+    billing_type = db.Column(db.String(20), default='free')  # free, per_certificate, per_batch
+    logo_path = db.Column(db.String(255))          # approved logo (shown on profile + certificates)
+    pending_logo_path = db.Column(db.String(255))  # uploaded logo awaiting admin approval
     created_at = db.Column(db.DateTime, default=datetime.utcnow)
     
     courses = db.relationship('Course', backref='trainer', lazy=True)
     certificates = db.relationship('Certificate', backref='trainer', lazy=True)
+    
+    @property
+    def accreditation_expired(self):
+        return bool(self.accreditation_expiry and self.accreditation_expiry < datetime.utcnow())
 
     def set_password(self, password):
         self.password_hash = generate_password_hash(password)
@@ -114,6 +126,20 @@ class Certificate(db.Model):
     issue_date = db.Column(db.DateTime, default=datetime.utcnow)
     qr_code_path = db.Column(db.String(255))
     is_paid = db.Column(db.Boolean, default=False)
+
+
+class Agreement(db.Model):
+    __tablename__ = 'agreements'
+    id = db.Column(db.Integer, primary_key=True)
+    trainer_id = db.Column(db.Integer, db.ForeignKey('users.id'), nullable=False)
+    title = db.Column(db.String(200), nullable=False)
+    file_path = db.Column(db.String(255), nullable=False)
+    original_filename = db.Column(db.String(255))
+    file_size = db.Column(db.Integer)
+    uploaded_by = db.Column(db.Integer, db.ForeignKey('users.id'))
+    created_at = db.Column(db.DateTime, default=datetime.utcnow)
+    
+    trainer = db.relationship('User', foreign_keys=[trainer_id], backref='agreements')
 
 
 class Resource(db.Model):
@@ -235,6 +261,40 @@ def accredited_required(f):
     return decorated_function
 
 
+def generate_accreditation_number():
+    """Generate a unique accreditation number like CPD-2026-00042."""
+    year = datetime.utcnow().year
+    for _ in range(20):
+        serial = uuid.uuid4().int % 100000
+        number = f"CPD-{year}-{serial:05d}"
+        if not User.query.filter_by(accreditation_number=number).first():
+            return number
+    return f"CPD-{year}-{uuid.uuid4().hex[:8].upper()}"
+
+
+def issuance_block_reason(user):
+    """Return a message explaining why the user cannot issue certificates, or None if allowed."""
+    if user.account_status == 'inactive':
+        return 'Your account is inactive. Please contact the CPD Standards Office.'
+    if user.account_status == 'payment_due':
+        return 'Your subscription payment is due. Please settle the subscription to issue certificates.'
+    if user.accreditation_expired:
+        return 'Your accreditation has expired. Please contact the CPD Standards Office to renew it.'
+    return None
+
+
+def issuance_allowed(f):
+    """Block certificate issuance for inactive / payment-due / expired accounts."""
+    @wraps(f)
+    def decorated_function(*args, **kwargs):
+        reason = issuance_block_reason(current_user)
+        if reason:
+            flash(reason, 'warning')
+            return redirect(url_for('dashboard'))
+        return f(*args, **kwargs)
+    return decorated_function
+
+
 @app.route('/')
 def index():
     return render_template('index.html')
@@ -294,6 +354,9 @@ def login():
         user = User.query.filter_by(email=email).first()
         
         if user and user.check_password(password):
+            if user.role != 'admin' and user.account_status == 'inactive':
+                flash('Your account is inactive. Please contact the CPD Standards Office.', 'error')
+                return render_template('login.html')
             login_user(user)
             return redirect(url_for('dashboard'))
         flash('Invalid email or password.', 'error')
@@ -322,11 +385,14 @@ def dashboard():
     
     courses = Course.query.filter_by(trainer_id=current_user.id).all()
     certificates = Certificate.query.filter_by(trainer_id=current_user.id).all()
+    agreements = Agreement.query.filter_by(trainer_id=current_user.id).order_by(Agreement.created_at.desc()).all()
     
     return render_template('dashboard.html', 
                          renewal_alert=renewal_alert,
                          courses=courses,
-                         certificates=certificates)
+                         certificates=certificates,
+                         agreements=agreements,
+                         issuance_block=issuance_block_reason(current_user))
 
 
 @app.route('/profile', methods=['GET', 'POST'])
@@ -346,6 +412,97 @@ def profile():
         flash('Profile updated successfully.', 'success')
     
     return render_template('profile.html')
+
+
+MAX_LOGO_SIZE = 2 * 1024 * 1024  # 2 MB
+LOGO_EXTENSIONS = {'png', 'jpg', 'jpeg'}
+LOGO_FOLDER = os.path.join('static', 'logos')
+
+
+def _delete_logo_file(path):
+    if path and os.path.exists(path):
+        try:
+            os.remove(path)
+        except OSError:
+            pass
+
+
+@app.route('/profile/logo', methods=['POST'])
+@login_required
+def upload_logo():
+    file = request.files.get('logo_file')
+    if not file or not file.filename:
+        flash('Please choose a logo image to upload.', 'error')
+        return redirect(url_for('profile'))
+    ext = file.filename.rsplit('.', 1)[-1].lower() if '.' in file.filename else ''
+    if ext not in LOGO_EXTENSIONS:
+        flash('Logo must be a PNG or JPG image.', 'error')
+        return redirect(url_for('profile'))
+    file.seek(0, os.SEEK_END)
+    size = file.tell()
+    file.seek(0)
+    if size > MAX_LOGO_SIZE:
+        flash('Logo file is too large. Maximum size is 2 MB.', 'error')
+        return redirect(url_for('profile'))
+    # Validate it is a real image and re-encode it to strip any embedded content
+    try:
+        img = PILImage.open(file)
+        if img.format not in ('PNG', 'JPEG'):
+            raise ValueError('unsupported format')
+        if img.width > 3000 or img.height > 3000:
+            flash('Logo dimensions are too large. Maximum is 3000x3000 pixels.', 'error')
+            return redirect(url_for('profile'))
+        img.load()
+    except Exception:
+        flash('The uploaded file is not a valid PNG or JPG image.', 'error')
+        return redirect(url_for('profile'))
+    os.makedirs(LOGO_FOLDER, exist_ok=True)
+    filename = f"logo_{current_user.id}_{uuid.uuid4().hex[:8]}.{ext}"
+    filepath = os.path.join(LOGO_FOLDER, filename)
+    if img.format == 'JPEG':
+        img.convert('RGB').save(filepath, 'JPEG', quality=90)
+    else:
+        img.save(filepath, 'PNG')
+    old_pending = current_user.pending_logo_path
+    current_user.pending_logo_path = filepath
+    db.session.commit()
+    # remove the replaced pending file only after the DB update succeeds
+    _delete_logo_file(old_pending)
+    flash('Logo uploaded. It will appear on your profile and certificates once approved by the admin.', 'success')
+    return redirect(url_for('profile'))
+
+
+@app.route('/admin/user/<int:user_id>/logo/approve', methods=['POST'])
+@login_required
+@admin_required
+def admin_approve_logo(user_id):
+    user = User.query.get_or_404(user_id)
+    if not user.pending_logo_path:
+        flash('No pending logo for this user.', 'error')
+        return redirect(url_for('admin_view_user', user_id=user.id))
+    old_logo = user.logo_path
+    user.logo_path = user.pending_logo_path
+    user.pending_logo_path = None
+    db.session.commit()
+    _delete_logo_file(old_logo)
+    flash(f'Logo approved for {user.name}.', 'success')
+    return redirect(url_for('admin_view_user', user_id=user.id))
+
+
+@app.route('/admin/user/<int:user_id>/logo/reject', methods=['POST'])
+@login_required
+@admin_required
+def admin_reject_logo(user_id):
+    user = User.query.get_or_404(user_id)
+    if not user.pending_logo_path:
+        flash('No pending logo for this user.', 'error')
+        return redirect(url_for('admin_view_user', user_id=user.id))
+    rejected = user.pending_logo_path
+    user.pending_logo_path = None
+    db.session.commit()
+    _delete_logo_file(rejected)
+    flash(f'Pending logo rejected for {user.name}.', 'success')
+    return redirect(url_for('admin_view_user', user_id=user.id))
 
 
 @app.route('/payment', methods=['GET', 'POST'])
@@ -451,6 +608,7 @@ def edit_course(course_id):
 @app.route('/certificates/issue', methods=['GET', 'POST'])
 @login_required
 @accredited_required
+@issuance_allowed
 def issue_certificate():
     courses = Course.query.filter_by(trainer_id=current_user.id, status='approved').all()
     course_hours = {str(c.id): c.cpd_hours for c in courses if c.cpd_hours is not None}
@@ -472,7 +630,7 @@ def issue_certificate():
             student_name=student_name,
             hours=hours,
             certificate_id=cert_id,
-            is_paid=True
+            is_paid=(current_user.billing_type or 'free') == 'free'
         )
         
         verify_url = request.host_url + f"verify/{cert_id}"
@@ -574,6 +732,7 @@ def parse_bulk_entries(upload_file, pasted_text):
 @app.route('/certificates/bulk', methods=['GET', 'POST'])
 @login_required
 @accredited_required
+@issuance_allowed
 def bulk_certificates():
     courses = Course.query.filter_by(trainer_id=current_user.id, status='approved').all()
     issued_certificates = []
@@ -636,7 +795,7 @@ def bulk_certificates():
                             student_name=student_name,
                             hours=hours,
                             certificate_id=cert_id,
-                            is_paid=True
+                            is_paid=(current_user.billing_type or 'free') == 'free'
                         )
                         
                         verify_url = request.host_url + f"verify/{cert_id}"
@@ -735,6 +894,11 @@ def download_certificate(cert_id):
     logo_path = 'static/logo.png'
     if os.path.exists(logo_path):
         p.drawImage(logo_path, 60, 60, width=80, height=80, preserveAspectRatio=True, mask='auto')
+
+    # Trainer / training center approved logo (bottom center)
+    if trainer.logo_path and os.path.exists(trainer.logo_path):
+        p.drawImage(trainer.logo_path, width/2 - 40, 60, width=80, height=80,
+                    preserveAspectRatio=True, mask='auto')
     
     p.save()
     buffer.seek(0)
@@ -938,6 +1102,7 @@ def admin_dashboard():
     pending_courses = Course.query.filter_by(status='pending').all()
     all_trainers = User.query.filter_by(role='trainer').all()
     pending_accreditations = AccreditationApplication.query.filter_by(status='pending').order_by(AccreditationApplication.created_at.desc()).all()
+    pending_logos = User.query.filter(User.pending_logo_path.isnot(None)).all()
     
     return render_template('admin/dashboard.html',
                          applied_users=applied_users,
@@ -945,7 +1110,8 @@ def admin_dashboard():
                          active_users=active_users,
                          pending_courses=pending_courses,
                          all_trainers=all_trainers,
-                         pending_accreditations=pending_accreditations)
+                         pending_accreditations=pending_accreditations,
+                         pending_logos=pending_logos)
 
 
 @app.route('/admin/accreditations')
@@ -1135,6 +1301,9 @@ def admin_add_user():
             name=name,
             role='trainer',
             status=status,
+            entity_type=request.form.get('entity_type', 'trainer'),
+            account_status=request.form.get('account_status', 'active'),
+            billing_type=request.form.get('billing_type', 'free'),
             position=request.form.get('position'),
             organization=request.form.get('organization'),
             country=request.form.get('country'),
@@ -1144,14 +1313,22 @@ def admin_add_user():
         user.set_password(password)
         user.generate_referral_code()
         
-        if status == 'accredited':
-            user.accreditation_number = f"CPD-ACC-{User.query.count() + 1:05d}"
-            user.subscription_expiry = datetime.utcnow() + timedelta(days=365)
+        # Accreditation number is always auto-generated on account creation
+        user.accreditation_number = generate_accreditation_number()
+        
+        acc_date = request.form.get('accreditation_date')
+        acc_expiry = request.form.get('accreditation_expiry')
+        user.accreditation_date = datetime.strptime(acc_date, '%Y-%m-%d') if acc_date else datetime.utcnow()
+        if acc_expiry:
+            user.accreditation_expiry = datetime.strptime(acc_expiry, '%Y-%m-%d')
+        else:
+            user.accreditation_expiry = user.accreditation_date + timedelta(days=365)
+        user.subscription_expiry = user.accreditation_expiry
         
         db.session.add(user)
         db.session.commit()
-        flash(f'User {name} created successfully!', 'success')
-        return redirect(url_for('admin_users'))
+        flash(f'{"Training center" if user.entity_type == "center" else "Trainer"} account created! Accreditation No: {user.accreditation_number}', 'success')
+        return redirect(url_for('admin_view_user', user_id=user.id))
     
     return render_template('admin/add_user.html')
 
@@ -1173,6 +1350,14 @@ def admin_edit_user(user_id):
         user.certificate_types = request.form.get('certificate_types')
         user.social_links = request.form.get('social_links')
         user.accreditation_number = request.form.get('accreditation_number')
+        user.entity_type = request.form.get('entity_type', user.entity_type or 'trainer')
+        user.account_status = request.form.get('account_status', user.account_status or 'active')
+        user.billing_type = request.form.get('billing_type', user.billing_type or 'free')
+        
+        acc_date = request.form.get('accreditation_date')
+        user.accreditation_date = datetime.strptime(acc_date, '%Y-%m-%d') if acc_date else None
+        acc_expiry = request.form.get('accreditation_expiry')
+        user.accreditation_expiry = datetime.strptime(acc_expiry, '%Y-%m-%d') if acc_expiry else None
         
         expiry_date = request.form.get('subscription_expiry')
         if expiry_date:
@@ -1183,10 +1368,15 @@ def admin_edit_user(user_id):
         new_status = request.form.get('status')
         if new_status != user.status:
             user.status = new_status
-            if new_status == 'accredited' and not user.accreditation_number:
-                user.accreditation_number = f"CPD-ACC-{user.id:05d}"
-            if new_status == 'accredited' and not user.subscription_expiry:
-                user.subscription_expiry = datetime.utcnow() + timedelta(days=365)
+            if new_status == 'accredited':
+                if not user.accreditation_number:
+                    user.accreditation_number = generate_accreditation_number()
+                if not user.accreditation_date:
+                    user.accreditation_date = datetime.utcnow()
+                if not user.accreditation_expiry:
+                    user.accreditation_expiry = user.accreditation_date + timedelta(days=365)
+                if not user.subscription_expiry:
+                    user.subscription_expiry = user.accreditation_expiry
         
         new_password = request.form.get('new_password')
         if new_password:
@@ -1208,14 +1398,165 @@ def admin_change_status(user_id, status):
     
     if status in valid_statuses:
         user.status = status
-        if status == 'accredited' and not user.accreditation_number:
-            user.accreditation_number = f"CPD-ACC-{user.id:05d}"
-        if status == 'accredited' and not user.subscription_expiry:
-            user.subscription_expiry = datetime.utcnow() + timedelta(days=365)
+        if status == 'accredited':
+            if not user.accreditation_number:
+                user.accreditation_number = generate_accreditation_number()
+            if not user.accreditation_date:
+                user.accreditation_date = datetime.utcnow()
+            if not user.accreditation_expiry:
+                user.accreditation_expiry = user.accreditation_date + timedelta(days=365)
+            if not user.subscription_expiry:
+                user.subscription_expiry = user.accreditation_expiry
         db.session.commit()
         flash(f'Status for {user.name} changed to {status.replace("_", " ").title()}!', 'success')
     
     return redirect(url_for('admin_users'))
+
+
+@app.route('/admin/user/<int:user_id>')
+@login_required
+@admin_required
+def admin_view_user(user_id):
+    user = User.query.get_or_404(user_id)
+    courses = Course.query.filter_by(trainer_id=user.id).order_by(Course.created_at.desc()).all()
+    certificates = Certificate.query.filter_by(trainer_id=user.id).order_by(Certificate.issue_date.desc()).all()
+    applications = AccreditationApplication.query.filter_by(trainer_id=user.id).order_by(AccreditationApplication.created_at.desc()).all()
+    agreements = Agreement.query.filter_by(trainer_id=user.id).order_by(Agreement.created_at.desc()).all()
+    unpaid_count = Certificate.query.filter_by(trainer_id=user.id, is_paid=False).count()
+    
+    # Build the trainer journey timeline
+    journey = [{'date': user.created_at, 'label': 'Account created', 'icon': 'user-plus', 'color': 'blue'}]
+    if user.accreditation_date:
+        journey.append({'date': user.accreditation_date, 'label': f'Accredited — No. {user.accreditation_number or "—"}', 'icon': 'award', 'color': 'green'})
+    for a in applications:
+        journey.append({'date': a.created_at, 'label': f'Submitted {a.app_type.replace("_", " ")} form: {a.title} ({a.status.replace("_", " ")})', 'icon': 'file-alt', 'color': 'indigo'})
+    for c in courses:
+        journey.append({'date': c.created_at, 'label': f'Course submitted: {c.title} ({c.status.replace("_", " ")})', 'icon': 'book', 'color': 'purple'})
+    for g in agreements:
+        journey.append({'date': g.created_at, 'label': f'Agreement uploaded: {g.title}', 'icon': 'file-signature', 'color': 'teal'})
+    journey = sorted([j for j in journey if j['date']], key=lambda j: j['date'], reverse=True)
+    
+    return render_template('admin/view_user.html', user=user, courses=courses,
+                           certificates=certificates, applications=applications,
+                           agreements=agreements, unpaid_count=unpaid_count, journey=journey)
+
+
+@app.route('/admin/user/<int:user_id>/course/add', methods=['POST'])
+@login_required
+@admin_required
+def admin_add_course_for_trainer(user_id):
+    user = User.query.get_or_404(user_id)
+    title = (request.form.get('title') or '').strip()
+    if not title:
+        flash('Course title is required.', 'error')
+        return redirect(url_for('admin_view_user', user_id=user.id))
+    
+    cpd_hours = None
+    try:
+        raw = (request.form.get('cpd_hours') or '').strip()
+        if raw:
+            cpd_hours = float(raw)
+    except ValueError:
+        cpd_hours = None
+    
+    course = Course(
+        trainer_id=user.id,
+        title=title,
+        course_number=(request.form.get('course_number') or '').strip() or f"CRS-{uuid.uuid4().hex[:6].upper()}",
+        cpd_hours=cpd_hours,
+        status='approved'
+    )
+    db.session.add(course)
+    db.session.commit()
+    flash(f'Accredited course "{title}" added for {user.name}.', 'success')
+    return redirect(url_for('admin_view_user', user_id=user.id))
+
+
+MAX_AGREEMENT_SIZE = 5 * 1024 * 1024  # 5 MB
+AGREEMENT_EXTENSIONS = {'pdf', 'doc', 'docx', 'png', 'jpg', 'jpeg'}
+
+
+@app.route('/admin/user/<int:user_id>/agreements/upload', methods=['POST'])
+@login_required
+@admin_required
+def admin_upload_agreement(user_id):
+    user = User.query.get_or_404(user_id)
+    file = request.files.get('agreement_file')
+    title = (request.form.get('title') or '').strip()
+    
+    if not file or not file.filename:
+        flash('Please choose a file to upload.', 'error')
+        return redirect(url_for('admin_view_user', user_id=user.id))
+    
+    ext = file.filename.rsplit('.', 1)[-1].lower() if '.' in file.filename else ''
+    if ext not in AGREEMENT_EXTENSIONS:
+        flash('File type not allowed. Use PDF, Word, or image files.', 'error')
+        return redirect(url_for('admin_view_user', user_id=user.id))
+    
+    file.seek(0, os.SEEK_END)
+    size = file.tell()
+    file.seek(0)
+    if size > MAX_AGREEMENT_SIZE:
+        flash('File is too large. Maximum size is 5 MB per file.', 'error')
+        return redirect(url_for('admin_view_user', user_id=user.id))
+    
+    os.makedirs(os.path.join(app.config['UPLOAD_FOLDER'], 'agreements'), exist_ok=True)
+    stored_name = f"{uuid.uuid4().hex}_{secure_filename(file.filename)}"
+    path = os.path.join(app.config['UPLOAD_FOLDER'], 'agreements', stored_name)
+    file.save(path)
+    
+    agreement = Agreement(
+        trainer_id=user.id,
+        title=title or file.filename,
+        file_path=path,
+        original_filename=file.filename,
+        file_size=size,
+        uploaded_by=current_user.id
+    )
+    db.session.add(agreement)
+    db.session.commit()
+    flash('Agreement uploaded and saved.', 'success')
+    return redirect(url_for('admin_view_user', user_id=user.id))
+
+
+@app.route('/agreements/<int:agreement_id>/download')
+@login_required
+def download_agreement(agreement_id):
+    agreement = Agreement.query.get_or_404(agreement_id)
+    if current_user.role != 'admin' and agreement.trainer_id != current_user.id:
+        abort(403)
+    if not os.path.exists(agreement.file_path):
+        abort(404)
+    return send_file(agreement.file_path, as_attachment=True,
+                     download_name=agreement.original_filename or os.path.basename(agreement.file_path))
+
+
+@app.route('/admin/agreements/<int:agreement_id>/delete', methods=['POST'])
+@login_required
+@admin_required
+def admin_delete_agreement(agreement_id):
+    agreement = Agreement.query.get_or_404(agreement_id)
+    user_id = agreement.trainer_id
+    try:
+        if os.path.exists(agreement.file_path):
+            os.remove(agreement.file_path)
+    except OSError:
+        pass
+    db.session.delete(agreement)
+    db.session.commit()
+    flash('Agreement deleted.', 'info')
+    return redirect(url_for('admin_view_user', user_id=user_id))
+
+
+@app.route('/admin/user/<int:user_id>/certificates/mark-paid', methods=['POST'])
+@login_required
+@admin_required
+def admin_mark_certificates_paid(user_id):
+    user = User.query.get_or_404(user_id)
+    updated = Certificate.query.filter_by(trainer_id=user.id, is_paid=False).update({'is_paid': True})
+    db.session.commit()
+    flash(f'{updated} certificates marked as paid for {user.name}.', 'success')
+    return redirect(url_for('admin_view_user', user_id=user.id))
 
 
 @app.route('/admin/course/<int:course_id>/edit', methods=['GET', 'POST'])
@@ -1424,7 +1765,15 @@ def download_excel_template():
 @app.route('/download/<path:filename>')
 @login_required
 def download_file(filename):
-    filepath = os.path.join(app.config['UPLOAD_FOLDER'], filename)
+    uploads_root = os.path.realpath(app.config['UPLOAD_FOLDER'])
+    filepath = os.path.realpath(os.path.join(app.config['UPLOAD_FOLDER'], filename))
+    # Prevent path traversal outside the uploads folder
+    if not filepath.startswith(uploads_root + os.sep):
+        abort(403)
+    # Agreements are private — they must go through the authorized agreement route
+    agreements_dir = os.path.join(uploads_root, 'agreements')
+    if filepath.startswith(agreements_dir + os.sep):
+        abort(403)
     if os.path.exists(filepath):
         return send_file(filepath, as_attachment=True)
     abort(404)

@@ -13,9 +13,13 @@
             <div class="bg-white p-8 rounded-xl shadow mb-8">
                 <div class="flex items-start justify-between mb-6">
                     <div class="flex items-center space-x-4">
+                        {% if current_user.logo_path %}
+                        <img src="/{{ current_user.logo_path }}" alt="{{ current_user.name }} logo" class="w-20 h-20 object-contain bg-white rounded-lg border p-1">
+                        {% else %}
                         <div class="w-20 h-20 bg-blue-100 rounded-full flex items-center justify-center">
                             <span class="text-3xl font-bold text-blue-700">{{ current_user.name[0].upper() }}</span>
                         </div>
+                        {% endif %}
                         <div>
                             <h2 class="text-2xl font-bold text-gray-800">{{ current_user.name }}</h2>
                             <p class="text-gray-600">{{ current_user.email }}</p>
@@ -89,6 +93,41 @@
                 {% endif %}
             </div>
             
+            {% if current_user.role != 'admin' %}
+            <div class="bg-white p-8 rounded-xl shadow mb-8">
+                <h2 class="text-xl font-bold text-gray-800 mb-2"><i class="fas fa-image text-blue-700 mr-2"></i>My Logo</h2>
+                <p class="text-gray-600 text-sm mb-6">Your logo appears on your profile and on every certificate you issue. New logos require admin approval before they go live.</p>
+                <div class="flex items-center gap-8 flex-wrap">
+                    <div class="text-center">
+                        <p class="text-xs text-gray-500 uppercase tracking-wide mb-2">Current Logo</p>
+                        {% if current_user.logo_path %}
+                        <img src="/{{ current_user.logo_path }}" alt="Current logo" class="h-24 w-24 object-contain bg-gray-50 rounded-lg border p-1 mx-auto">
+                        {% else %}
+                        <div class="h-24 w-24 bg-gray-50 rounded-lg border flex items-center justify-center mx-auto">
+                            <span class="text-gray-400 text-xs">No logo yet</span>
+                        </div>
+                        {% endif %}
+                    </div>
+                    {% if current_user.pending_logo_path %}
+                    <div class="text-center">
+                        <p class="text-xs text-amber-600 uppercase tracking-wide mb-2">Awaiting Approval</p>
+                        <img src="/{{ current_user.pending_logo_path }}" alt="Pending logo" class="h-24 w-24 object-contain bg-amber-50 rounded-lg border border-amber-300 p-1 mx-auto">
+                        <span class="inline-block mt-2 px-2 py-0.5 rounded-full text-xs font-medium bg-amber-100 text-amber-700"><i class="fas fa-hourglass-half mr-1"></i>Pending review</span>
+                    </div>
+                    {% endif %}
+                    <form method="POST" action="{{ url_for('upload_logo') }}" enctype="multipart/form-data" class="flex-1 min-w-[240px]">
+                        <label class="block text-sm font-medium text-gray-700 mb-2">{{ 'Replace pending logo' if current_user.pending_logo_path else 'Upload new logo' }}</label>
+                        <input type="file" name="logo_file" accept=".png,.jpg,.jpeg" required
+                            class="w-full text-sm text-gray-600 file:mr-4 file:py-2 file:px-4 file:rounded-lg file:border-0 file:bg-blue-50 file:text-blue-700 hover:file:bg-blue-100 mb-3">
+                        <p class="text-xs text-gray-500 mb-3">PNG or JPG, max 2 MB.</p>
+                        <button type="submit" class="bg-blue-700 text-white px-6 py-2.5 rounded-lg font-semibold hover:bg-blue-800">
+                            <i class="fas fa-upload mr-2"></i>Submit for Approval
+                        </button>
+                    </form>
+                </div>
+            </div>
+            {% endif %}
+
             <div class="bg-white p-8 rounded-xl shadow">
                 <h2 class="text-xl font-bold text-gray-800 mb-6">Edit Profile</h2>
                 

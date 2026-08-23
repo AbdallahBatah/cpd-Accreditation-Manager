@@ -8,6 +8,18 @@
         {% include "sidebar.html" %}
         
         <div class="flex-1">
+            {% if issuance_block %}
+            <div class="bg-orange-50 border-l-4 border-orange-400 p-4 mb-6 rounded-r-lg">
+                <div class="flex items-center">
+                    <i class="fas fa-ban text-orange-400 mr-3"></i>
+                    <div>
+                        <h3 class="font-semibold text-orange-800">Certificate Issuing Paused</h3>
+                        <p class="text-orange-700">{{ issuance_block }}</p>
+                    </div>
+                </div>
+            </div>
+            {% endif %}
+            
             {% if renewal_alert %}
             <div class="bg-yellow-50 border-l-4 border-yellow-400 p-4 mb-6 rounded-r-lg">
                 <div class="flex items-center">
@@ -100,6 +112,12 @@
                     <div>
                         <h2 class="text-2xl font-bold text-gray-800">You're Accredited!</h2>
                         <p class="text-gray-600">Accreditation #: {{ current_user.accreditation_number }}</p>
+                        {% if current_user.accreditation_date or current_user.accreditation_expiry %}
+                        <p class="text-sm text-gray-500">
+                            {% if current_user.accreditation_date %}Accredited: {{ current_user.accreditation_date.strftime('%Y-%m-%d') }}{% endif %}
+                            {% if current_user.accreditation_expiry %} · Valid until: {{ current_user.accreditation_expiry.strftime('%Y-%m-%d') }}{% endif %}
+                        </p>
+                        {% endif %}
                     </div>
                 </div>
                 <div class="flex space-x-4">
@@ -145,6 +163,25 @@
                 </div>
             </div>
             {% endif %}
+            {% endif %}
+            
+            {% if agreements %}
+            <div class="bg-white p-6 rounded-xl shadow mt-6">
+                <h3 class="text-xl font-bold text-gray-800 mb-4"><i class="fas fa-file-signature text-teal-600 mr-2"></i>My Agreements</h3>
+                <div class="divide-y">
+                    {% for agreement in agreements %}
+                    <div class="py-3 flex items-center justify-between">
+                        <div>
+                            <p class="font-medium text-gray-800">{{ agreement.title }}</p>
+                            <p class="text-sm text-gray-500">{{ agreement.created_at.strftime('%Y-%m-%d') }}</p>
+                        </div>
+                        <a href="{{ url_for('download_agreement', agreement_id=agreement.id) }}" class="text-blue-700 hover:underline text-sm">
+                            <i class="fas fa-download mr-1"></i>Download
+                        </a>
+                    </div>
+                    {% endfor %}
+                </div>
+            </div>
             {% endif %}
         </div>
     </div>

@@ -44,6 +44,13 @@ A comprehensive web platform for trainers to apply for CPD accreditation, manage
 
 ## Features
 - User authentication with Flask-Login
+- Admin creates trainer/training-center accounts (entity_type: trainer/center) with auto-generated accreditation number (CPD-YYYY-NNNNN), accreditation date + expiry, account status (active/inactive/payment_due), and billing type (free/per_certificate/per_batch)
+- Inactive accounts cannot log in; payment_due or expired accreditation blocks certificate issuance (issuance_allowed decorator)
+- Paid billing types issue certificates as unpaid; admin can bulk mark them paid from the trainer detail page
+- Agreements: admin uploads per-trainer agreement files (max 5 MB, PDF/Word/image) stored in uploads/agreements/; download restricted to admin + owning trainer (generic /download route blocks agreements dir + path traversal)
+- Admin trainer detail page /admin/user/<id> (templates/admin/view_user.html): accreditation info, journey timeline, submitted forms, courses (+ quick add accredited course), certificates paid/unpaid, agreements
+- Bulk certificate issuing via Excel (.xlsx/.xlsm), CSV, or pasted name list with Arabic/English headers
+- Trainer/center logos: trainer uploads from profile (PNG/JPG ≤2 MB, ≤3000px, validated + re-encoded via Pillow into static/logos/); admin approves/rejects (admin dashboard + trainer detail page); approved logo (users.logo_path vs pending_logo_path) shows on profile, admin views, and bottom-center of certificate PDFs
 - Multi-step trainer accreditation workflow
 - Course material uploads with policy agreements
 - PDF certificate generation with QR codes
