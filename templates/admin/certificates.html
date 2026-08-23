@@ -1,6 +1,6 @@
 {% extends "base.html" %}
 
-{% block title %}Manage Certificates - International CPD{% endblock %}
+{% block title %}Manage Certificates - CPD Standards Office{% endblock %}
 
 {% block content %}
 <div class="max-w-7xl mx-auto px-4 py-8">
@@ -48,7 +48,7 @@
                 <div class="p-4 border-b flex justify-between items-center">
                     <h2 class="text-xl font-bold text-gray-800">Search & Filter</h2>
                     {% if filters.cert_search or filters.cert_trainer or filters.cert_course or filters.date_from or filters.date_to %}
-                    <a href="{{ url_for('admin_certificates') }}" class="text-sm text-red-600 hover:underline">
+                    <a href="{{ url_for('admin_certificates') }}" class="text-sm text-blue-600 hover:underline">
                         <i class="fas fa-times mr-1"></i>Clear Filters
                     </a>
                     {% endif %}

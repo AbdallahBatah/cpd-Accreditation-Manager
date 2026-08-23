@@ -579,7 +579,7 @@ def download_certificate(cert_id):
     p = canvas.Canvas(buffer, pagesize=landscape(A4))
     width, height = landscape(A4)
     
-    p.setFillColor(HexColor('#B22222'))
+    p.setFillColor(HexColor('#1d4ed8'))
     p.rect(0, 0, width, height, fill=1, stroke=0)
     
     p.setFillColor(HexColor('#FFFFFF'))
@@ -591,12 +591,12 @@ def download_certificate(cert_id):
     p.drawCentredString(width/2, height - 120, "CERTIFICATE OF COMPLETION")
     
     p.setFont("Helvetica", 14)
-    p.drawCentredString(width/2, height - 150, "International CPD Accreditation")
+    p.drawCentredString(width/2, height - 150, "CPD Standards Office")
     
     p.setFont("Helvetica", 16)
     p.drawCentredString(width/2, height - 200, "This is to certify that")
     
-    p.setFillColor(HexColor('#B22222'))
+    p.setFillColor(HexColor('#1d4ed8'))
     p.setFont("Helvetica-Bold", 28)
     p.drawCentredString(width/2, height - 240, certificate.student_name)
     
@@ -604,7 +604,7 @@ def download_certificate(cert_id):
     p.setFont("Helvetica", 16)
     p.drawCentredString(width/2, height - 280, "has successfully completed the training course")
     
-    p.setFillColor(HexColor('#B22222'))
+    p.setFillColor(HexColor('#1d4ed8'))
     p.setFont("Helvetica-Bold", 22)
     p.drawCentredString(width/2, height - 320, course.title)
     

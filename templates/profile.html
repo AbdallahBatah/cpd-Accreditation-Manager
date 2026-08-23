@@ -1,6 +1,6 @@
 {% extends "base.html" %}
 
-{% block title %}My Profile - International CPD{% endblock %}
+{% block title %}My Profile - CPD Standards Office{% endblock %}
 
 {% block content %}
 <div class="max-w-7xl mx-auto px-4 py-8">
@@ -13,8 +13,8 @@
             <div class="bg-white p-8 rounded-xl shadow mb-8">
                 <div class="flex items-start justify-between mb-6">
                     <div class="flex items-center space-x-4">
-                        <div class="w-20 h-20 bg-red-100 rounded-full flex items-center justify-center">
-                            <span class="text-3xl font-bold text-red-700">{{ current_user.name[0].upper() }}</span>
+                        <div class="w-20 h-20 bg-blue-100 rounded-full flex items-center justify-center">
+                            <span class="text-3xl font-bold text-blue-700">{{ current_user.name[0].upper() }}</span>
                         </div>
                         <div>
                             <h2 class="text-2xl font-bold text-gray-800">{{ current_user.name }}</h2>
@@ -97,7 +97,7 @@
                         <div>
                             <label class="block text-sm font-medium text-gray-700 mb-2">Full Name</label>
                             <input type="text" name="name" value="{{ current_user.name }}" required
-                                class="w-full px-4 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-red-500">
+                                class="w-full px-4 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500">
                         </div>
                         <div>
                             <label class="block text-sm font-medium text-gray-700 mb-2">Email (Cannot be changed)</label>
@@ -107,31 +107,31 @@
                         <div>
                             <label class="block text-sm font-medium text-gray-700 mb-2">Position</label>
                             <input type="text" name="position" value="{{ current_user.position or '' }}"
-                                class="w-full px-4 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-red-500">
+                                class="w-full px-4 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500">
                         </div>
                         <div>
                             <label class="block text-sm font-medium text-gray-700 mb-2">Place of Work</label>
                             <input type="text" name="place_of_work" value="{{ current_user.place_of_work or '' }}"
-                                class="w-full px-4 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-red-500">
+                                class="w-full px-4 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500">
                         </div>
                         <div>
                             <label class="block text-sm font-medium text-gray-700 mb-2">Country</label>
                             <input type="text" name="country" value="{{ current_user.country or '' }}"
-                                class="w-full px-4 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-red-500">
+                                class="w-full px-4 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500">
                         </div>
                         <div>
                             <label class="block text-sm font-medium text-gray-700 mb-2">Phone</label>
                             <input type="tel" name="phone" value="{{ current_user.phone or '' }}"
-                                class="w-full px-4 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-red-500">
+                                class="w-full px-4 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500">
                         </div>
                         <div>
                             <label class="block text-sm font-medium text-gray-700 mb-2">Organization</label>
                             <input type="text" name="organization" value="{{ current_user.organization or '' }}"
-                                class="w-full px-4 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-red-500">
+                                class="w-full px-4 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500">
                         </div>
                         <div>
                             <label class="block text-sm font-medium text-gray-700 mb-2">Training Type</label>
-                            <select name="training_type" class="w-full px-4 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-red-500">
+                            <select name="training_type" class="w-full px-4 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500">
                                 <option value="">Select Type</option>
                                 <option value="online" {% if current_user.training_type == 'online' %}selected{% endif %}>Online</option>
                                 <option value="face_to_face" {% if current_user.training_type == 'face_to_face' %}selected{% endif %}>Face to Face</option>
@@ -144,19 +144,19 @@
                     <div>
                         <label class="block text-sm font-medium text-gray-700 mb-2">Certificate Types Offered</label>
                         <input type="text" name="certificate_types" value="{{ current_user.certificate_types or '' }}"
-                            class="w-full px-4 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-red-500"
+                            class="w-full px-4 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500"
                             placeholder="e.g., CPD Certificate, Attendance Certificate">
                     </div>
                     
                     <div>
                         <label class="block text-sm font-medium text-gray-700 mb-2">Social Media Links</label>
                         <textarea name="social_links" rows="3"
-                            class="w-full px-4 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-red-500"
+                            class="w-full px-4 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500"
                             placeholder="LinkedIn, Twitter, Website, etc.">{{ current_user.social_links or '' }}</textarea>
                     </div>
                     
                     <button type="submit" 
-                        class="bg-red-700 text-white px-8 py-3 rounded-lg font-semibold hover:bg-red-800 transition">
+                        class="bg-blue-700 text-white px-8 py-3 rounded-lg font-semibold hover:bg-blue-800 transition">
                         <i class="fas fa-save mr-2"></i>Save Changes
                     </button>
                 </form>

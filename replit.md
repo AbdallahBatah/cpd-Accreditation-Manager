@@ -1,7 +1,7 @@
-# Accreditation & Training Management System
+# CPD Standards Office — Accreditation & Training Management System
 
 ## Overview
-A comprehensive web platform for trainers to apply for CPD accreditation, manage courses, and issue QR-verified certificates to students. Built with Python Flask and PostgreSQL.
+A comprehensive web platform for trainers to apply for CPD accreditation, manage courses, and issue QR-verified certificates to students. Built with Python Flask and PostgreSQL. Branded as "CPD Standards Office" with a blue color scheme (Tailwind blue-700/800/900) derived from the official CPD logo (static/logo.png). Red is reserved for semantic states only (errors, rejected badges, reject/delete buttons, logout).
 
 ## Project Structure
 ```
@@ -68,3 +68,4 @@ python app.py
 - AccreditationApplication model with type-specific fields; admin dashboard shows pending accreditations
 - Sidebar updated with "Accreditations" link for trainers; admin sidebar includes Accreditations page
 - Admin can approve, reject, or request changes on accreditation applications with notes
+- August 23, 2026: Full rebrand to "CPD Standards Office" — new logo (transparent PNG) and favicon, all brand reds switched to blue across templates and the certificate PDF; seeded admin email remains admin@icpd.org for login compatibility

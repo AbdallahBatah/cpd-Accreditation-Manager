@@ -3,7 +3,8 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>{% block title %}International CPD Accreditation{% endblock %}</title>
+    <title>{% block title %}CPD Standards Office{% endblock %}</title>
+    <link rel="icon" type="image/x-icon" href="/static/favicon.ico">
     <script src="https://cdn.tailwindcss.com"></script>
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
     <style>
@@ -20,18 +21,18 @@
     </style>
 </head>
 <body class="bg-gray-100">
-    <nav class="bg-gradient-to-r from-red-700 to-red-800 text-white shadow-lg">
+    <nav class="bg-gradient-to-r from-blue-700 to-blue-900 text-white shadow-lg">
         <div class="max-w-7xl mx-auto px-4">
             <div class="flex justify-between h-16 items-center">
                 <a href="/" class="flex items-center space-x-3">
-                    <img src="/static/logo.png" alt="ICPD Logo" class="h-12 w-12">
-                    <span class="font-bold text-xl">International CPD</span>
+                    <img src="/static/logo.png" alt="CPD Standards Office Logo" class="h-12 w-12">
+                    <span class="font-bold text-xl">CPD Standards Office</span>
                 </a>
                 <div class="flex items-center space-x-4">
                     {% if current_user.is_authenticated %}
                         <div class="relative group">
                             <a href="{{ url_for('profile') }}" class="flex items-center space-x-2 hover:text-gray-200 cursor-pointer">
-                                <div class="w-8 h-8 bg-white text-red-700 rounded-full flex items-center justify-center font-bold">
+                                <div class="w-8 h-8 bg-white text-blue-700 rounded-full flex items-center justify-center font-bold">
                                     {{ current_user.name[0].upper() }}
                                 </div>
                                 <span class="hidden md:inline">{{ current_user.name }}</span>
@@ -52,7 +53,7 @@
                         </div>
                     {% else %}
                         <a href="{{ url_for('login') }}" class="hover:text-gray-200">Login</a>
-                        <a href="{{ url_for('register') }}" class="bg-white text-red-700 px-4 py-2 rounded-lg hover:bg-gray-100 transition">Register</a>
+                        <a href="{{ url_for('register') }}" class="bg-white text-blue-700 px-4 py-2 rounded-lg hover:bg-gray-100 transition">Register</a>
                     {% endif %}
                 </div>
             </div>
@@ -75,7 +76,7 @@
 
     <footer class="bg-gray-800 text-white py-6 mt-8">
         <div class="max-w-7xl mx-auto px-4 text-center">
-            <p>&copy; 2024 International CPD. All rights reserved.</p>
+            <p>&copy; 2024 CPD Standards Office. All rights reserved.</p>
         </div>
     </footer>
 </body>

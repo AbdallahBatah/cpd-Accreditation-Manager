@@ -1,6 +1,6 @@
 {% extends "base.html" %}
 
-{% block title %}Manage Users & Courses - International CPD{% endblock %}
+{% block title %}Manage Users & Courses - CPD Standards Office{% endblock %}
 
 {% block content %}
 <div class="max-w-7xl mx-auto px-4 py-8">
@@ -50,7 +50,7 @@
                 <div class="p-4 border-b flex justify-between items-center">
                     <h2 class="text-xl font-bold text-gray-800">Trainers ({{ users|length }})</h2>
                     {% if filters.user_search or filters.user_status or filters.user_country %}
-                    <a href="{{ url_for('admin_users') }}" class="text-sm text-red-600 hover:underline">
+                    <a href="{{ url_for('admin_users') }}" class="text-sm text-blue-600 hover:underline">
                         <i class="fas fa-times mr-1"></i>Clear Filters
                     </a>
                     {% endif %}
@@ -150,7 +150,7 @@
                 <div class="p-4 border-b flex justify-between items-center">
                     <h2 class="text-xl font-bold text-gray-800">Courses ({{ courses|length }})</h2>
                     {% if filters.course_search or filters.course_status or filters.course_trainer %}
-                    <a href="{{ url_for('admin_users') }}" class="text-sm text-red-600 hover:underline">
+                    <a href="{{ url_for('admin_users') }}" class="text-sm text-blue-600 hover:underline">
                         <i class="fas fa-times mr-1"></i>Clear Filters
                     </a>
                     {% endif %}
