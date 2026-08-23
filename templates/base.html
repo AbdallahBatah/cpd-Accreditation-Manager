@@ -38,14 +38,53 @@
                                 <span class="hidden md:inline">{{ current_user.name }}</span>
                                 <i class="fas fa-chevron-down text-xs hidden md:inline"></i>
                             </button>
-                            <div id="userDropdown" class="absolute right-0 top-full pt-2 w-48 hidden group-hover:block z-50">
-                                <div class="bg-white rounded-lg shadow-lg py-2">
+                            <div id="userDropdown" class="absolute right-0 top-full pt-2 w-56 hidden group-hover:block z-50">
+                                <div class="bg-white rounded-lg shadow-lg py-2 max-h-[80vh] overflow-y-auto">
                                     <a href="{{ url_for('profile') }}" class="block px-4 py-2 text-gray-700 hover:bg-gray-100">
-                                        <i class="fas fa-user mr-2"></i>My Profile
+                                        <i class="fas fa-user mr-2 w-4"></i>My Profile
                                     </a>
+                                    {% if current_user.role == 'admin' %}
+                                    <a href="{{ url_for('admin_dashboard') }}" class="block px-4 py-2 text-gray-700 hover:bg-gray-100">
+                                        <i class="fas fa-tachometer-alt mr-2 w-4"></i>Dashboard
+                                    </a>
+                                    <a href="{{ url_for('admin_users') }}" class="block px-4 py-2 text-gray-700 hover:bg-gray-100">
+                                        <i class="fas fa-users mr-2 w-4"></i>Users &amp; Courses
+                                    </a>
+                                    <a href="{{ url_for('admin_add_user') }}" class="block px-4 py-2 text-gray-700 hover:bg-gray-100">
+                                        <i class="fas fa-user-plus mr-2 w-4"></i>Add Trainer / Center
+                                    </a>
+                                    <a href="{{ url_for('admin_accreditations') }}" class="block px-4 py-2 text-gray-700 hover:bg-gray-100">
+                                        <i class="fas fa-award mr-2 w-4"></i>Accreditations
+                                    </a>
+                                    <a href="{{ url_for('admin_certificates') }}" class="block px-4 py-2 text-gray-700 hover:bg-gray-100">
+                                        <i class="fas fa-certificate mr-2 w-4"></i>Certificates
+                                    </a>
+                                    <a href="{{ url_for('manage_resources') }}" class="block px-4 py-2 text-gray-700 hover:bg-gray-100">
+                                        <i class="fas fa-folder mr-2 w-4"></i>Resources
+                                    </a>
+                                    {% else %}
                                     <a href="{{ url_for('dashboard') }}" class="block px-4 py-2 text-gray-700 hover:bg-gray-100">
-                                        <i class="fas fa-tachometer-alt mr-2"></i>Dashboard
+                                        <i class="fas fa-tachometer-alt mr-2 w-4"></i>Dashboard
                                     </a>
+                                    <a href="{{ url_for('my_courses') }}" class="block px-4 py-2 text-gray-700 hover:bg-gray-100">
+                                        <i class="fas fa-book mr-2 w-4"></i>My Courses
+                                    </a>
+                                    <a href="{{ url_for('new_course') }}" class="block px-4 py-2 text-gray-700 hover:bg-gray-100">
+                                        <i class="fas fa-plus-circle mr-2 w-4"></i>Submit Course
+                                    </a>
+                                    <a href="{{ url_for('my_accreditations') }}" class="block px-4 py-2 text-gray-700 hover:bg-gray-100">
+                                        <i class="fas fa-award mr-2 w-4"></i>Accreditations
+                                    </a>
+                                    <a href="{{ url_for('issue_certificate') }}" class="block px-4 py-2 text-gray-700 hover:bg-gray-100">
+                                        <i class="fas fa-certificate mr-2 w-4"></i>Issue Certificate
+                                    </a>
+                                    <a href="{{ url_for('bulk_certificates') }}" class="block px-4 py-2 text-gray-700 hover:bg-gray-100">
+                                        <i class="fas fa-layer-group mr-2 w-4"></i>Bulk Certificates
+                                    </a>
+                                    <a href="{{ url_for('library') }}" class="block px-4 py-2 text-gray-700 hover:bg-gray-100">
+                                        <i class="fas fa-book-open mr-2 w-4"></i>Library
+                                    </a>
+                                    {% endif %}
                                     <hr class="my-2">
                                     <a href="{{ url_for('logout') }}" class="block px-4 py-2 text-red-600 hover:bg-gray-100">
                                         <i class="fas fa-sign-out-alt mr-2"></i>Logout
