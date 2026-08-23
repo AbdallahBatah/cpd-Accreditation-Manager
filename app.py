@@ -493,6 +493,84 @@ def issue_certificate():
     return render_template('issue_certificate.html', courses=courses, course_hours=course_hours)
 
 
+BULK_NAME_HEADERS = {'name', 'trainee name', 'trainee_name', 'student name', 'student_name',
+                     'الاسم', 'اسم المتدرب', 'اسم الطالب', 'اسم المدرب'}
+BULK_HOURS_HEADERS = {'hours', 'cpd hours', 'cpd_hours', 'الساعات', 'ساعات', 'عدد الساعات'}
+
+
+def _bulk_rows_to_entries(raw_rows):
+    """Convert raw rows (lists of cell strings) to a list of (name, hours_str) tuples.
+    The first non-empty row is treated as a header if it contains a recognized name column."""
+    rows = [r for r in raw_rows if any((c or '').strip() for c in r)]
+    if not rows:
+        return []
+    name_idx, hours_idx = 0, 1
+    first = [(c or '').strip().lower() for c in rows[0]]
+    if any(c in BULK_NAME_HEADERS for c in first):
+        for i, c in enumerate(first):
+            if c in BULK_NAME_HEADERS:
+                name_idx = i
+            elif c in BULK_HOURS_HEADERS:
+                hours_idx = i
+        rows = rows[1:]
+    entries = []
+    for row in rows:
+        name = (row[name_idx] or '').strip() if len(row) > name_idx else ''
+        if not name:
+            continue
+        hours = (row[hours_idx] or '').strip() if len(row) > hours_idx else ''
+        entries.append((name, hours))
+    return entries
+
+
+BULK_MAX_ROWS = 2000
+
+
+def parse_bulk_entries(upload_file, pasted_text):
+    """Extract (name, hours_str) entries from an uploaded CSV/Excel file and/or pasted text."""
+    entries = []
+    if upload_file and upload_file.filename:
+        filename = upload_file.filename.lower()
+        if filename.endswith(('.xlsx', '.xlsm')):
+            from openpyxl import load_workbook
+            wb = load_workbook(upload_file, read_only=True, data_only=True)
+            ws = wb.active
+            raw_rows = []
+            for i, row in enumerate(ws.iter_rows(values_only=True)):
+                if i >= BULK_MAX_ROWS:
+                    break
+                raw_rows.append(['' if cell is None else str(cell) for cell in row[:10]])
+            wb.close()
+            entries.extend(_bulk_rows_to_entries(raw_rows))
+        elif filename.endswith('.csv'):
+            import csv
+            from io import StringIO
+            content = upload_file.read().decode('utf-8-sig')
+            raw_rows = [list(row) for row in list(csv.reader(StringIO(content)))[:BULK_MAX_ROWS]]
+            entries.extend(_bulk_rows_to_entries(raw_rows))
+        else:
+            raise ValueError('unsupported file type')
+    if pasted_text:
+        for line in pasted_text.splitlines():
+            line = line.strip()
+            if not line:
+                continue
+            name, hours = line, ''
+            if '\t' in line:
+                parts = line.split('\t')
+                name, hours = parts[0].strip(), parts[1].strip() if len(parts) > 1 else ''
+            elif ',' in line:
+                head, _, tail = line.rpartition(',')
+                try:
+                    float(tail.strip())
+                    name, hours = head.strip(), tail.strip()
+                except ValueError:
+                    pass
+            if name and name.lower() not in BULK_NAME_HEADERS:
+                entries.append((name, hours))
+    return entries
+
+
 @app.route('/certificates/bulk', methods=['GET', 'POST'])
 @login_required
 @accredited_required
@@ -502,65 +580,96 @@ def bulk_certificates():
     
     if request.method == 'POST':
         course_id = request.form.get('course_id')
-        csv_file = request.files.get('csv_file')
+        upload_file = request.files.get('csv_file')
+        pasted_names = (request.form.get('names_text') or '').strip()
         
         course = Course.query.get_or_404(course_id)
         if course.trainer_id != current_user.id:
             abort(403)
         
-        if csv_file and csv_file.filename:
-            import csv
-            from io import StringIO
+        if not (upload_file and upload_file.filename) and not pasted_names:
+            flash('Please upload an Excel/CSV file or paste the trainee names.', 'error')
+        else:
+            try:
+                entries = parse_bulk_entries(upload_file, pasted_names)
+            except Exception:
+                entries = None
+                flash('Could not read the uploaded file. Please upload a valid Excel (.xlsx) or CSV file.', 'error')
             
-            content = csv_file.read().decode('utf-8')
-            reader = csv.DictReader(StringIO(content))
+            skipped = 0
+            if entries:
+                # Skip names that exceed the database limit and duplicates within this submission
+                seen = set()
+                cleaned = []
+                for student_name, hours_str in entries:
+                    key = ' '.join(student_name.split()).lower()
+                    if len(student_name) > 100 or key in seen:
+                        skipped += 1
+                        continue
+                    seen.add(key)
+                    cleaned.append((student_name, hours_str))
+                entries = cleaned
             
-            count = 0
-            for row in reader:
-                student_name = row.get('name', row.get('Name', row.get('trainee_name', row.get('Trainee Name', '')))).strip()
-                
-                if not student_name:
-                    continue
-                
-                if course.cpd_hours:
-                    hours = course.cpd_hours
-                else:
-                    hours_str = row.get('hours', row.get('Hours', row.get('cpd_hours', row.get('CPD Hours', '1')))).strip()
-                    try:
-                        hours = float(hours_str)
-                    except:
-                        hours = 1.0
-                
-                cert_id = f"CERT-{uuid.uuid4().hex[:10].upper()}"
-                
-                certificate = Certificate(
-                    trainer_id=current_user.id,
-                    course_id=course_id,
-                    student_name=student_name,
-                    hours=hours,
-                    certificate_id=cert_id,
-                    is_paid=True
-                )
-                
-                verify_url = request.host_url + f"verify/{cert_id}"
-                qr = qrcode.QRCode(version=1, box_size=10, border=5)
-                qr.add_data(verify_url)
-                qr.make(fit=True)
-                qr_img = qr.make_image(fill_color="black", back_color="white")
-                qr_path = f"static/qrcodes/{cert_id}.png"
-                qr_img.save(qr_path)
-                certificate.qr_code_path = qr_path
-                
-                db.session.add(certificate)
-                issued_certificates.append({
-                    'name': student_name,
-                    'hours': hours,
-                    'cert_id': cert_id
-                })
-                count += 1
-            
-            db.session.commit()
-            flash(f'Successfully issued {count} certificates!', 'success')
+            if entries is not None and not entries:
+                flash('No valid trainee names found in the provided data.', 'warning')
+            elif entries:
+                import math
+                qr_paths = []
+                try:
+                    for student_name, hours_str in entries:
+                        hours = None
+                        if course.cpd_hours is not None:
+                            hours = course.cpd_hours
+                        else:
+                            try:
+                                hours = float(hours_str)
+                            except (TypeError, ValueError):
+                                hours = 1.0
+                            if not math.isfinite(hours) or hours <= 0 or hours > 1000:
+                                hours = 1.0
+                        
+                        cert_id = f"CERT-{uuid.uuid4().hex[:10].upper()}"
+                        
+                        certificate = Certificate(
+                            trainer_id=current_user.id,
+                            course_id=course_id,
+                            student_name=student_name,
+                            hours=hours,
+                            certificate_id=cert_id,
+                            is_paid=True
+                        )
+                        
+                        verify_url = request.host_url + f"verify/{cert_id}"
+                        qr = qrcode.QRCode(version=1, box_size=10, border=5)
+                        qr.add_data(verify_url)
+                        qr.make(fit=True)
+                        qr_img = qr.make_image(fill_color="black", back_color="white")
+                        qr_path = f"static/qrcodes/{cert_id}.png"
+                        qr_img.save(qr_path)
+                        qr_paths.append(qr_path)
+                        certificate.qr_code_path = qr_path
+                        
+                        db.session.add(certificate)
+                        issued_certificates.append({
+                            'name': student_name,
+                            'hours': hours,
+                            'cert_id': cert_id
+                        })
+                    
+                    db.session.commit()
+                    message = f'Successfully issued {len(issued_certificates)} certificates!'
+                    if skipped:
+                        message += f' ({skipped} duplicate or invalid rows were skipped.)'
+                    flash(message, 'success')
+                except Exception:
+                    db.session.rollback()
+                    issued_certificates = []
+                    for path in qr_paths:
+                        try:
+                            os.remove(path)
+                        except OSError:
+                            pass
+                    flash('Something went wrong while issuing the certificates. No certificates were issued — please try again.', 'error')
     
     return render_template('bulk_certificates.html', courses=courses, issued_certificates=issued_certificates)
 
@@ -1287,6 +1396,28 @@ def download_csv_template():
         as_attachment=True,
         download_name='certificate_template.csv',
         mimetype='text/csv'
+    )
+
+
+@app.route('/certificates/template.xlsx')
+@login_required
+def download_excel_template():
+    from openpyxl import Workbook
+    wb = Workbook()
+    ws = wb.active
+    ws.title = 'Trainees'
+    ws.append(['name', 'hours'])
+    ws.append(['John Smith', 8])
+    ws.append(['Jane Doe', 6])
+    ws.append(['Ahmed Hassan', 8])
+    buffer = io.BytesIO()
+    wb.save(buffer)
+    buffer.seek(0)
+    return send_file(
+        buffer,
+        as_attachment=True,
+        download_name='certificate_template.xlsx',
+        mimetype='application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'
     )
 
 
