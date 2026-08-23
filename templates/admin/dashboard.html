@@ -272,7 +272,10 @@
                                     <div class="font-medium">{{ course.title }}</div>
                                     <div class="text-sm text-gray-500">{{ course.objectives[:50] if course.objectives else '-' }}...</div>
                                 </td>
-                                <td class="px-4 py-3">{{ course.trainer.name }}</td>
+                                <td class="px-4 py-3">
+                                    <a href="{{ url_for('admin_view_user', user_id=course.trainer_id) }}" class="font-medium text-blue-700 hover:underline">{{ course.trainer.name }}</a>
+                                    <div class="text-xs text-gray-500 font-mono">{{ course.trainer.accreditation_number or 'No accreditation #' }}</div>
+                                </td>
                                 <td class="px-4 py-3 font-mono text-sm">{{ course.course_number }}</td>
                                 <td class="px-4 py-3">
                                     <div class="flex space-x-1">

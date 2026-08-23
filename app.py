@@ -87,6 +87,17 @@ class User(UserMixin, db.Model):
         self.referral_code = str(uuid.uuid4())[:8].upper()
 
 
+COURSE_DOCUMENTS = [
+    ('handouts_file', 'Course Handouts'),
+    ('pretest_file', 'Pre-Test'),
+    ('posttest_file', 'Post-Test'),
+    ('cv_file', 'Trainer CV'),
+    ('evaluation_file', 'Evaluation Form'),
+    ('picture_consent_file', 'Picture Consent'),
+    ('trainer_consent_file', 'Trainer Consent'),
+]
+
+
 class Course(db.Model):
     __tablename__ = 'courses'
     id = db.Column(db.Integer, primary_key=True)
@@ -108,6 +119,15 @@ class Course(db.Model):
     discrimination_policy = db.Column(db.Boolean, default=False)
     confidentiality_policy = db.Column(db.Boolean, default=False)
     health_safety_policy = db.Column(db.Boolean, default=False)
+
+    @property
+    def document_checklist(self):
+        return [{'field': f, 'label': label, 'filename': getattr(self, f)}
+                for f, label in COURSE_DOCUMENTS]
+
+    @property
+    def missing_documents(self):
+        return [label for f, label in COURSE_DOCUMENTS if not getattr(self, f)]
     admin_notes = db.Column(db.Text)
     cpd_hours = db.Column(db.Float, default=None)
     created_at = db.Column(db.DateTime, default=datetime.utcnow)
@@ -587,7 +607,10 @@ def edit_course(course_id):
         course.discrimination_policy = request.form.get('discrimination_policy') == 'on'
         course.confidentiality_policy = request.form.get('confidentiality_policy') == 'on'
         course.health_safety_policy = request.form.get('health_safety_policy') == 'on'
-        course.status = 'pending'
+        # Approved courses keep their approval when completing documents;
+        # other statuses go back to review
+        if course.status != 'approved':
+            course.status = 'pending'
         
         file_fields = ['handouts', 'pretest', 'posttest', 'cv', 'evaluation', 'picture_consent', 'trainer_consent']
         for field in file_fields:
@@ -599,7 +622,10 @@ def edit_course(course_id):
                 setattr(course, f'{field}_file', filename)
         
         db.session.commit()
-        flash('Course updated and resubmitted for review!', 'success')
+        if course.status == 'approved':
+            flash('Course documents updated.', 'success')
+        else:
+            flash('Course updated and resubmitted for review!', 'success')
         return redirect(url_for('my_courses'))
     
     return render_template('edit_course.html', course=course)
@@ -1573,12 +1599,61 @@ def admin_edit_course(course_id):
         course.course_number = request.form.get('course_number')
         cpd_hours_val = request.form.get('cpd_hours')
         course.cpd_hours = float(cpd_hours_val) if cpd_hours_val else None
+        new_trainer_id = request.form.get('trainer_id')
+        if new_trainer_id:
+            new_trainer = User.query.get(int(new_trainer_id))
+            if new_trainer and new_trainer.role != 'admin':
+                course.trainer_id = new_trainer.id
         
         db.session.commit()
         flash(f'Course "{course.title}" updated!', 'success')
         return redirect(url_for('admin_users'))
     
-    return render_template('admin/edit_course.html', course=course)
+    trainers = User.query.filter(User.role != 'admin').order_by(User.name).all()
+    return render_template('admin/edit_course.html', course=course, trainers=trainers)
+
+
+@app.route('/admin/course/add', methods=['GET', 'POST'])
+@login_required
+@admin_required
+def admin_add_course():
+    trainers = User.query.filter(User.role != 'admin').order_by(User.name).all()
+    
+    if request.method == 'POST':
+        title = (request.form.get('title') or '').strip()
+        trainer_id = request.form.get('trainer_id')
+        if not title or not trainer_id:
+            flash('Course title and trainer are required.', 'error')
+            return render_template('admin/add_course.html', trainers=trainers)
+        trainer = User.query.get(int(trainer_id))
+        if not trainer or trainer.role == 'admin':
+            flash('Please choose a valid trainer or training center.', 'error')
+            return render_template('admin/add_course.html', trainers=trainers)
+        
+        cpd_hours = None
+        try:
+            raw = (request.form.get('cpd_hours') or '').strip()
+            if raw:
+                cpd_hours = float(raw)
+        except ValueError:
+            cpd_hours = None
+        
+        course = Course(
+            trainer_id=trainer.id,
+            title=title,
+            course_number=(request.form.get('course_number') or '').strip() or f"CRS-{uuid.uuid4().hex[:6].upper()}",
+            cpd_hours=cpd_hours,
+            objectives=(request.form.get('objectives') or '').strip() or None,
+            target_audience=(request.form.get('target_audience') or '').strip() or None,
+            status=request.form.get('status') or 'approved'
+        )
+        db.session.add(course)
+        db.session.commit()
+        flash(f'Course "{title}" added and assigned to {trainer.name}.', 'success')
+        return redirect(url_for('admin_view_user', user_id=trainer.id))
+    
+    preselected = request.args.get('trainer_id', type=int)
+    return render_template('admin/add_course.html', trainers=trainers, preselected=preselected)
 
 
 @app.route('/admin/approve/<int:user_id>')

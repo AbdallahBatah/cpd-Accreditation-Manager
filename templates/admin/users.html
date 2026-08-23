@@ -41,9 +41,14 @@
         <div class="flex-1">
             <div class="flex justify-between items-center mb-6">
                 <h1 class="text-3xl font-bold text-gray-800">Manage Users & Courses</h1>
-                <a href="{{ url_for('admin_add_user') }}" class="bg-blue-600 text-white px-4 py-2 rounded-lg hover:bg-blue-700">
-                    <i class="fas fa-user-plus mr-2"></i>Add Trainer / Training Center
-                </a>
+                <div class="flex gap-3">
+                    <a href="{{ url_for('admin_add_user') }}" class="bg-blue-600 text-white px-4 py-2 rounded-lg hover:bg-blue-700">
+                        <i class="fas fa-user-plus mr-2"></i>Add Trainer / Training Center
+                    </a>
+                    <a href="{{ url_for('admin_add_course') }}" class="bg-blue-700 text-white px-4 py-2 rounded-lg hover:bg-blue-800">
+                        <i class="fas fa-plus-circle mr-2"></i>Add Course
+                    </a>
+                </div>
             </div>
             
             <div class="bg-white rounded-xl shadow mb-8">
