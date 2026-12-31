@@ -77,30 +77,42 @@ html[lang='ar'] .lead { line-height: 1.85; }
 
 /* Mega menu */
 .mega[hidden] { display: none; }
-.mega .wrap { display: grid; grid-template-columns: minmax(0, 1fr) 19rem; }
-.mega-title { font: 680 1rem/1.4 var(--display); color: var(--navy); }
-.mega-groups { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 1.8rem; }
-.mega-groups li a { display: block; padding-block: 0.6rem; line-height: 1.45; text-decoration: none; color: var(--text); }
-.mega-groups ul { margin-top: 0.5rem; }
-.mega-links { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0.35rem 1.5rem; align-content: start; margin-inline-start: -1rem; }
-.mega-links a { display: block; padding: 0.8rem 1rem; text-decoration: none; border-radius: 3px; }
-.mega-links b { display: block; font: 640 1.06rem/1.4 var(--display); color: var(--navy); }
-.mega-links span { display: block; color: var(--muted); font-size: 0.97rem; line-height: 1.55; }
-.mega-links a:hover { background: var(--wash); }
-.mega-links a:hover b, .mega-groups li a:hover, .mega a[aria-current], .mega a[aria-current] b { color: var(--red); }
-.mega-side > * + * { margin-top: 0.6rem; }
+.mega .wrap { display: grid; grid-template-columns: minmax(0, 1fr) 20rem; }
+.mega-title { font: 680 1.2rem/1.4 var(--display); color: #fff; }
+.mega-links { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0.4rem 1rem; align-content: center; margin-inline-start: -1rem; }
+.mega-links.three { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.mega-links a { display: grid; grid-template-columns: auto minmax(0, 1fr); grid-template-rows: auto 1fr; column-gap: 1rem; height: 100%; padding: 0.95rem 1rem; text-decoration: none; border-radius: 3px; transition: background-color 0.18s; }
+.mega-links .c-icon { grid-row: 1 / 3; width: 2.6rem; height: 2.6rem; transition: color 0.18s; }
+.mega-links b { font: 640 1.03rem/1.4 var(--display); color: var(--navy); transition: color 0.18s; }
+.mega-links span { color: var(--muted); font-size: 0.93rem; line-height: 1.55; transition: color 0.18s; }
+.mega-links a[aria-current] { background: var(--wash); }
+.mega-links a[aria-current] b { color: var(--red); }
+.mega-side { position: relative; }
+.mega-side > * + * { margin-top: 0.7rem; }
 .mega-side p:not(.mega-title) { font-size: 0.97rem; line-height: 1.65; }
+.mega-side .c-icon { color: #fff; width: 3.4rem; height: 3.4rem; }
+.mega .mega-side .i-red { stroke: #ff8f91; }
 .mega-side .lookup { margin-top: 1rem; flex-direction: column; align-items: stretch; }
+@media (hover: hover) {
+  .mega-links a:hover { background: var(--navy); }
+  .mega-links a:hover :is(b, .c-icon) { color: #fff; }
+  .mega-links a:hover span { color: #dde0f1; }
+  .mega-links a:hover .i-red { stroke: #ff8f91; animation: draw 0.55s ease-out; }
+}
+/* The red strokes are drawn again, as if by pen. */
+@keyframes draw { from { stroke-dasharray: 130; stroke-dashoffset: 130; } to { stroke-dasharray: 130; stroke-dashoffset: 0; } }
 @media (min-width: 68.01rem) {
-  .mega { position: absolute; inset-inline: 0; top: 100%; background: #fff; border-block: 1px solid var(--rule); box-shadow: 0 26px 34px -22px rgb(18 23 74 / 0.35); animation: mega 0.18s ease-out; max-height: calc(100dvh - 5rem); overflow: auto; }
-  .mega .wrap { gap: 3rem; min-height: 0; align-items: stretch; }
-  .mega-groups, .mega-links { padding-block: 2.2rem 2.4rem; }
-  .mega-side { position: relative; padding-block: 2.2rem 2.4rem; padding-inline-start: 2rem; background: var(--wash); }
-  .mega-side::after { content: ''; position: absolute; inset-block: 0; inset-inline-start: 100%; width: 50vw; background: var(--wash); }
-  .mega { overflow-x: clip; }
+  .mega { position: absolute; inset-inline: 0; top: 100%; background: #fff; border-top: 1px solid var(--rule); box-shadow: 0 30px 40px -22px rgb(18 23 74 / 0.45); animation: mega 0.2s ease-out; max-height: calc(100dvh - 5rem); overflow: auto; overflow-x: clip; }
+  .mega .wrap { gap: 3.2rem; min-height: 0; align-items: stretch; }
+  .mega-links { padding-block: 1.8rem; }
+  .mega-side { padding-block: 2.2rem; padding-inline: 1.8rem 0.5rem; }
+  .mega-side::after { content: ''; position: absolute; inset-block: 0; inset-inline-start: calc(100% - 3px); width: 50vw; margin: 0; background: var(--navy); }
+  /* The scalloped edge of the seal, standing upright. */
+  .mega-side::before { content: ''; position: absolute; inset-block: 0; inset-inline-start: -13px; width: 14px; background: radial-gradient(circle 15px at 15px 50%, var(--navy) 96%, transparent) left top / 14px 30px repeat-y; }
+  [dir='rtl'] .mega-side::before { transform: scaleX(-1); }
 }
 @keyframes mega { from { opacity: 0; transform: translateY(-6px); } }
-@media (min-width: 68.01rem) and (max-width: 80rem) { .bar > li > a:not(.btn), .bar > li > button { padding-inline: 0.55rem; } .mega-groups { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (min-width: 68.01rem) and (max-width: 80rem) { .bar > li > a:not(.btn), .bar > li > button { padding-inline: 0.55rem; } .mega .wrap { grid-template-columns: minmax(0, 1fr) 16rem; } .mega-links { column-gap: 0.2rem; } .mega-links a { padding: 0.8rem 0.7rem; column-gap: 0.8rem; } }
 .menu-btn { display: none; }
 @media (max-width: 68rem) {
   .menu-btn { display: inline-flex; align-items: center; min-height: 2.75rem; padding: 0 1rem; font: 640 1rem var(--display); color: var(--navy); background: #fff; border: 1.5px solid var(--navy); border-radius: 3px; cursor: pointer; }
@@ -113,9 +125,13 @@ html[lang='ar'] .lead { line-height: 1.85; }
   .bar > li > button::after { margin-inline-start: auto; margin-inline-end: 0.4rem; }
   .mega { padding-bottom: 1.4rem; }
   .mega .wrap { display: block; padding: 0; min-height: 0; }
-  .mega-groups { grid-template-columns: repeat(auto-fit, minmax(min(15rem, 100%), 1fr)); gap: 1.2rem 2rem; }
-  .mega-links { grid-template-columns: repeat(auto-fit, minmax(min(16rem, 100%), 1fr)); }
-  .mega-side { margin-top: 1.2rem; padding: 1.2rem; background: var(--wash); }
+  .mega-links, .mega-links.three { grid-template-columns: repeat(auto-fit, minmax(min(16rem, 100%), 1fr)); margin-inline: -0.6rem; gap: 0 1rem; }
+  .mega-links a { padding: 0.7rem 0.6rem; }
+  .mega-links .c-icon { width: 2.3rem; height: 2.3rem; }
+  .mega-links.three a { align-items: center; grid-template-rows: auto; }
+  .mega-links.three .c-icon { grid-row: 1; }
+  .mega-links.three span { display: none; }
+  .mega-side { margin-top: 1rem; padding: 1.3rem; }
   .mainnav .cta { margin: 1rem 0 0; }
   .mainnav .cta .btn { width: 100%; min-height: 3.1rem; }
 }

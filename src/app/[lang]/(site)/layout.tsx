@@ -2,11 +2,11 @@ import Image from 'next/image';
 import Link from 'next/link';
 import { HeaderNav, LangSwitch } from '@/components/HeaderNav';
 import { footerNav } from '@/content/nav';
-import { groups, services, type Service } from '@/content/services';
+import { groups, services } from '@/content/services';
 import { asLang } from '@/lib/i18n';
 import { site } from '@/lib/site';
 
-const menuGroups = (Object.keys(groups) as Service['group'][]).map((g) => ({ title: groups[g], items: services.filter((s) => s.group === g).map(({ slug, name }) => ({ slug, name })) }));
+const categories = services.map(({ slug, name, group }) => ({ slug, name, group: groups[group] }));
 
 export default async function Layout({ children, params }: { children: React.ReactNode; params: Promise<{ lang: string }> }) {
   const lang = asLang((await params).lang);
@@ -30,7 +30,7 @@ export default async function Layout({ children, params }: { children: React.Rea
               <Image src="/brand/seal-192.png" width={60} height={60} alt="" priority />
               <span lang="en" dir="ltr">International<br />CPD</span>
             </Link>
-            <HeaderNav lang={lang} groups={menuGroups} />
+            <HeaderNav lang={lang} categories={categories} />
           </div>
         </header>
         <main id="main">{children}</main>

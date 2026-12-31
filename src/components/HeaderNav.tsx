@@ -3,14 +3,15 @@
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { useEffect, useRef, useState, type PointerEvent, type ReactNode } from 'react';
+import { CategoryIcon } from '@/components/CategoryIcon';
 import { Lookup } from '@/components/ui';
 import { checkLinks, menu, processLinks, type MenuEntry } from '@/content/nav';
 import type { Lang, T } from '@/lib/i18n';
 
-export type MenuGroup = { title: T; items: { slug: string; name: T }[] };
+export type MenuCategory = { slug: string; name: T; group: T };
 const wide = () => window.matchMedia('(min-width: 68.01rem)').matches;
 
-export function HeaderNav({ lang, groups }: { lang: Lang; groups: MenuGroup[] }) {
+export function HeaderNav({ lang, categories }: { lang: Lang; categories: MenuCategory[] }) {
   const path = usePathname();
   const ar = lang === 'ar';
   const [open, setOpen] = useState(false); // the whole menu, on small screens
@@ -39,20 +40,15 @@ export function HeaderNav({ lang, groups }: { lang: Lang; groups: MenuGroup[] })
   const hover = (next: MenuEntry['panel'], ms: number) => (e: PointerEvent) => { if (e.pointerType === 'mouse' && wide()) later(next, ms); };
   const here = (href: string) => (path === href ? 'page' : path.startsWith(`${href}/`) ? 'true' : undefined);
   const link = (href: string, children: ReactNode) => <Link href={`/${lang}${href}`} aria-current={here(`/${lang}${href}`)} onClick={shut}>{children}</Link>;
-  const described = (items: typeof checkLinks) => items.map((i) => <li key={i.href}>{link(i.href, <><b>{i.label[lang]}</b><span>{i.text[lang]}</span></>)}</li>);
+  const entry = (href: string, icon: string, label: T, text: T) => <li key={href}>{link(href, <><CategoryIcon slug={icon} /><b>{label[lang]}</b><span>{text[lang]}</span></>)}</li>;
+  const described = (items: typeof checkLinks) => items.map((i) => entry(i.href, i.href, i.label, i.text));
 
   const panels: Record<NonNullable<MenuEntry['panel']>, ReactNode> = {
     categories: (
       <>
-        <div className="mega-groups">
-          {groups.map((g) => (
-            <div key={g.title.en}>
-              <p className="mega-title">{g.title[lang]}</p>
-              <ul>{g.items.map((s) => <li key={s.slug}>{link(`/accreditation/${s.slug}`, s.name[lang])}</li>)}</ul>
-            </div>
-          ))}
-        </div>
-        <div className="mega-side">
+        <ul className="mega-links three">{categories.map((s) => entry(`/accreditation/${s.slug}`, s.slug, s.name, s.group))}</ul>
+        <div className="mega-side on-navy">
+          <CategoryIcon slug="ask" />
           <p className="mega-title">{ar ? 'لست متأكداً من فئتك؟' : 'Not sure which one fits?'}</p>
           <p>{ar ? 'صف لنا نشاطك ونخبرك بالفئة المناسبة وما تحتاجه من أدلة.' : 'Describe your activity and we will tell you the category and the evidence it needs.'}</p>
           <p>{link('/contact', ar ? 'اسألنا' : 'Ask us')}</p>
@@ -63,7 +59,8 @@ export function HeaderNav({ lang, groups }: { lang: Lang; groups: MenuGroup[] })
     process: (
       <>
         <ul className="mega-links">{described(processLinks)}</ul>
-        <div className="mega-side">
+        <div className="mega-side on-navy">
+          <CategoryIcon slug="separate" />
           <p className="mega-title">{ar ? 'من يقيّم لا يقرّر' : 'The person who assesses never decides'}</p>
           <p>{ar ? 'يراجع مقيّم أدلتك، ثم يتخذ القرار شخص آخر لم يشارك في التقييم.' : 'One person reviews your evidence. Someone who took no part in that review makes the decision.'}</p>
         </div>
@@ -72,7 +69,8 @@ export function HeaderNav({ lang, groups }: { lang: Lang; groups: MenuGroup[] })
     check: (
       <>
         <ul className="mega-links">{described(checkLinks)}</ul>
-        <div className="mega-side">
+        <div className="mega-side on-navy">
+          <CategoryIcon slug="verify" />
           <p className="mega-title">{ar ? 'التحقق من اعتماد' : 'Verify an accreditation'}</p>
           <p>{ar ? 'أدخل الرقم المرجعي الظاهر على الشهادة أو الدورة.' : 'Enter the reference shown on the certificate or course.'}</p>
           <Lookup lang={lang} id="menu-ref" />
