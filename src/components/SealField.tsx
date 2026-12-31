@@ -2,8 +2,6 @@
 
 import { useEffect, useRef, useState } from 'react';
 
-const NAVY = '#1a205f';
-const RED = '#b30f16';
 const SCALLOPS = 22; // the same number of scallops as the company seal
 const OUTER = SCALLOPS * 8;
 const RING = SCALLOPS * 5;
@@ -78,7 +76,8 @@ function dotPicture(colour: string) {
   return c;
 }
 
-export function SealField({ pauseLabel, playLabel }: { pauseLabel: string; playLabel: string }) {
+/** `onNavy` draws the same seal in white and light red, for dark backgrounds. */
+export function SealField({ pauseLabel, playLabel, onNavy = false }: { pauseLabel: string; playLabel: string; onNavy?: boolean }) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const pausedRef = useRef(false);
   const wakeRef = useRef<() => void>(() => {});
@@ -90,6 +89,7 @@ export function SealField({ pauseLabel, playLabel }: { pauseLabel: string; playL
     const slot = host?.querySelector<HTMLElement>('[data-seal-slot]');
     const g = canvas?.getContext('2d');
     if (!canvas || !host || !slot || !g) return;
+    const NAVY = onNavy ? '#ffffff' : '#1a205f', RED = onNavy ? '#ff7a7d' : '#b30f16';
 
     const still = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
     const copy = host.querySelector<HTMLElement>('[data-hero-copy]');
@@ -282,7 +282,7 @@ export function SealField({ pauseLabel, playLabel }: { pauseLabel: string; playL
       host.removeEventListener('pointerdown', burst);
       document.removeEventListener('visibilitychange', shown);
     };
-  }, []);
+  }, [onNavy]);
 
   return (
     <>

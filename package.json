@@ -13,7 +13,8 @@
     "typecheck": "tsc --noEmit",
     "db:generate": "drizzle-kit generate",
     "db:migrate": "node scripts/migrate.mjs",
-    "staff:invite": "node scripts/invite-staff.mjs"
+    "staff:invite": "node scripts/invite-staff.mjs",
+    "staff:full-access": "node scripts/full-access.mjs"
   },
   "dependencies": {
     "@fontsource-variable/alexandria": "^6.0.1",

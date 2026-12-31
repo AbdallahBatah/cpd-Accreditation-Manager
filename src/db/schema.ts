@@ -1,4 +1,5 @@
-import { boolean, date, index, integer, jsonb, numeric, pgEnum, pgTable, text, timestamp, uniqueIndex, uuid } from 'drizzle-orm/pg-core';
+import { sql } from 'drizzle-orm';
+import { boolean, customType, date, index, integer, jsonb, numeric, pgEnum, pgTable, text, timestamp, uniqueIndex, uuid } from 'drizzle-orm/pg-core';
 
 export const enquiryKind = pgEnum('enquiry_kind', ['quotation', 'question', 'renewal', 'record', 'complaint', 'appeal', 'privacy']);
 export const enquiryStatus = pgEnum('enquiry_status', ['new', 'in_progress', 'closed']);
@@ -208,3 +209,101 @@ export const auditEvents = pgTable('audit_events', {
   subjectId: text('subject_id'),
   detail: jsonb('detail').$type<Record<string, unknown>>(),
 }, (t) => [index('audit_events_created_idx').on(t.createdAt)]);
+
+// ---------- Accreditation applications ----------
+// Nothing in these tables grants accreditation. The furthest an application can go is "complete".
+
+export const applicationStatus = pgEnum('application_status', ['draft', 'awaiting_quote', 'ready', 'submitted', 'needs_items', 'complete', 'cancelled']);
+export const scanResult = pgEnum('scan_result', ['pending', 'clean', 'infected']);
+
+// The company's earlier program has a table called accreditation_applications, so that name must stay unused.
+export const applications = pgTable('applications', {
+  id: uuid('id').primaryKey().defaultRandom(),
+  // An internal number for conversations. It is never an accreditation reference.
+  number: integer('number').notNull().generatedAlwaysAsIdentity({ startWith: 1001 }).unique(),
+  organisationId: uuid('organisation_id').notNull().references(() => organisations.id),
+  status: applicationStatus('status').notNull().default('draft'),
+  createdBy: text('created_by').notNull().references(() => users.id),
+  createdAt: at('created_at').notNull().defaultNow(),
+  updatedAt: at('updated_at').notNull().defaultNow(),
+  submittedAt: at('submitted_at'),
+  completedAt: at('completed_at'),
+  cancelReason: text('cancel_reason'),
+}, (t) => [
+  index('applications_org_idx').on(t.organisationId), index('applications_status_idx').on(t.status, t.updatedAt),
+  uniqueIndex('applications_one_unsent_idx').on(t.organisationId).where(sql`status in ('draft', 'awaiting_quote', 'ready')`),
+]);
+
+export const activities = pgTable('application_activities', {
+  id: uuid('id').primaryKey().defaultRandom(),
+  applicationId: uuid('application_id').notNull().references(() => applications.id),
+  category: text('category').notNull(),
+  title: text('title').notNull(),
+  // The edition of the form this activity was started on (src/content/application-forms.ts).
+  formVersion: text('form_version').notNull(),
+  answers: jsonb('answers').$type<Record<string, string>>().notNull().default({}),
+  // Why an evidence item has no file, in the client's words.
+  reasons: jsonb('reasons').$type<Record<string, string>>().notNull().default({}),
+  createdAt: at('created_at').notNull().defaultNow(),
+  updatedAt: at('updated_at').notNull().defaultNow(),
+  removedAt: at('removed_at'),
+}, (t) => [index('activities_application_idx').on(t.applicationId)]);
+
+/** One row per upload. A file that is replaced or removed stays here, so what was sent can always be shown. */
+export const evidenceFiles = pgTable('evidence_files', {
+  id: uuid('id').primaryKey().defaultRandom(),
+  activityId: uuid('activity_id').notNull().references(() => activities.id),
+  item: text('item').notNull(),
+  name: text('name').notNull(),
+  mime: text('mime').notNull(),
+  size: integer('size').notNull(),
+  sha256: text('sha256').notNull(),
+  scan: scanResult('scan').notNull().default('pending'),
+  uploadedBy: text('uploaded_by').notNull().references(() => users.id),
+  createdAt: at('created_at').notNull().defaultNow(),
+  removedAt: at('removed_at'),
+}, (t) => [index('evidence_activity_idx').on(t.activityId)]);
+
+const bytea = customType<{ data: Buffer }>({ dataType: () => 'bytea' });
+/** File contents live apart so that ordinary queries never load them. Infected files have no row here. */
+export const evidenceData = pgTable('evidence_data', {
+  fileId: uuid('file_id').primaryKey().references(() => evidenceFiles.id),
+  data: bytea('data').notNull(),
+});
+
+/** What was sent, exactly as it was. The database refuses changes and deletions (see drizzle/0002_applications.sql). */
+export const submissions = pgTable('application_submissions', {
+  id: uuid('id').primaryKey().defaultRandom(),
+  applicationId: uuid('application_id').notNull().references(() => applications.id),
+  revision: integer('revision').notNull(),
+  snapshot: jsonb('snapshot').$type<Record<string, unknown>>().notNull(),
+  submittedBy: text('submitted_by').notNull().references(() => users.id),
+  createdAt: at('created_at').notNull().defaultNow(),
+}, (t) => [uniqueIndex('submissions_revision_idx').on(t.applicationId, t.revision)]);
+
+/** Finance's record that the money side is settled for one exact set of activities. */
+export const settlements = pgTable('application_settlements', {
+  id: uuid('id').primaryKey().defaultRandom(),
+  applicationId: uuid('application_id').notNull().references(() => applications.id),
+  scope: text('scope').notNull(),
+  note: text('note').notNull(),
+  recordedBy: text('recorded_by').notNull().references(() => users.id),
+  createdAt: at('created_at').notNull().defaultNow(),
+  voidedAt: at('voided_at'),
+}, (t) => [uniqueIndex('settlements_one_valid_idx').on(t.applicationId).where(sql`voided_at is null`)]);
+
+/** Something the administration needs from the client. Unsent rows are visible to staff only. */
+export const clarifications = pgTable('application_clarifications', {
+  id: uuid('id').primaryKey().defaultRandom(),
+  applicationId: uuid('application_id').notNull().references(() => applications.id),
+  activityId: uuid('activity_id').references(() => activities.id),
+  request: text('request').notNull(),
+  requestedBy: text('requested_by').notNull().references(() => users.id),
+  createdAt: at('created_at').notNull().defaultNow(),
+  dueOn: date('due_on'),
+  sentAt: at('sent_at'),
+  reply: text('reply'),
+  repliedBy: text('replied_by').references(() => users.id),
+  repliedAt: at('replied_at'),
+  settledAt: at('settled_at'),
+}, (t) => [index('clarifications_application_idx').on(t.applicationId)]);

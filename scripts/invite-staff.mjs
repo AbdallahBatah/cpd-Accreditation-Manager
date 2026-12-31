@@ -29,7 +29,7 @@ try {
   await db.query("insert into email_tokens (user_id, purpose, token_hash, expires_at) values ($1, 'staff_invite', $2, now() + interval '72 hours')", [id, createHash('sha256').update(token).digest('hex')]);
   await db.query("insert into audit_events (action, subject_id) values ('staff.invited_from_console', $1)", [id]);
   await db.query('commit');
-  const base = process.env.REPLIT_DEV_DOMAIN && !process.env.REPLIT_DEPLOYMENT ? `https://${process.env.REPLIT_DEV_DOMAIN}` : (process.env.SITE_URL ?? 'http://localhost:3000').replace(/\/$/, '');
+  const base = process.env.REPLIT_DEV_DOMAIN && !process.env.REPLIT_DEPLOYMENT ? `https://${process.env.REPLIT_DEV_DOMAIN}` : (process.env.SITE_URL ?? 'https://intcpd.uk').replace(/\/$/, '');
   console.log(`\nOpen this link within 72 hours to choose a password. It works once, so do not share it:\n\n${base}/en/staff/accept?token=${token}\n`);
 } catch (e) {
   await db.query('rollback'); console.error(e.message); process.exitCode = 1;

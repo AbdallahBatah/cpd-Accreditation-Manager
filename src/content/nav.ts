@@ -1,13 +1,32 @@
 import type { T } from '@/lib/i18n';
 type Item = { href: string; label: T };
 
-export const mainNav: Item[] = [
-  { href: '/accreditation', label: { en: 'Accreditation', ar: 'الاعتماد' } },
-  { href: '/trainer-certification', label: { en: 'Trainers', ar: 'المدربون' } },
-  { href: '/how-it-works', label: { en: 'How it works', ar: 'كيف نعمل' } },
-  { href: '/benefits', label: { en: 'Benefits', ar: 'المزايا' } },
-  { href: '/resources', label: { en: 'Resources', ar: 'الموارد' } },
-  { href: '/about', label: { en: 'About', ar: 'من نحن' } },
+type Described = Item & { text: T };
+
+/** The header menu. An entry with a `panel` opens a mega menu; the others are plain links. */
+export type MenuEntry = { label: T; href: string; panel?: 'categories' | 'process' | 'check' };
+export const menu: MenuEntry[] = [
+  { label: { en: 'Accreditation', ar: 'الاعتماد' }, href: '/accreditation', panel: 'categories' },
+  { label: { en: 'How it works', ar: 'كيف نعمل' }, href: '/how-it-works', panel: 'process' },
+  { label: { en: 'Check and learn', ar: 'تحقّق وتعرّف' }, href: '/verify', panel: 'check' },
+  { label: { en: 'Trainers', ar: 'المدربون' }, href: '/trainer-certification' },
+  { label: { en: 'About', ar: 'من نحن' }, href: '/about' },
+];
+
+export const processLinks: Described[] = [
+  { href: '/how-it-works', label: { en: 'The four stages', ar: 'المراحل الأربع' }, text: { en: 'From quotation to independent decision', ar: 'من عرض السعر إلى القرار المستقل' } },
+  { href: '/who-can-apply', label: { en: 'Who can apply', ar: 'من يمكنه التقديم' }, text: { en: 'What we ask of providers in any country', ar: 'ما نطلبه من الجهات في أي بلد' } },
+  { href: '/readiness', label: { en: 'Evidence checklist', ar: 'قائمة الأدلة المطلوبة' }, text: { en: 'What to prepare for your category', ar: 'ما تجهّزه حسب فئتك' } },
+  { href: '/after-accreditation', label: { en: 'After accreditation', ar: 'بعد الاعتماد' }, text: { en: 'Using the mark, changes and renewal', ar: 'استخدام العلامة والتغييرات والتجديد' } },
+  { href: '/benefits', label: { en: 'Benefits', ar: 'المزايا' }, text: { en: 'What accreditation gives your organisation', ar: 'ما يقدمه الاعتماد لمؤسستك' } },
+  { href: '/complaints-and-appeals', label: { en: 'Complaints and appeals', ar: 'الشكاوى والتظلّمات' }, text: { en: 'What to do if something went wrong', ar: 'ماذا تفعل إذا وقع خطأ' } },
+];
+
+export const checkLinks: Described[] = [
+  { href: '/providers', label: { en: 'Provider directory', ar: 'دليل المزوّدين' }, text: { en: 'Organisations that agreed to be listed', ar: 'المؤسسات التي وافقت على إدراجها' } },
+  { href: '/learners', label: { en: 'For learners and employers', ar: 'للمتعلمين وأصحاب العمل' }, text: { en: 'What our mark does and does not mean', ar: 'ما تعنيه علامتنا وما لا تعنيه' } },
+  { href: '/resources', label: { en: 'CPD hours and resources', ar: 'ساعات CPD والموارد' }, text: { en: 'Work out the learning hours in a timetable', ar: 'احسب ساعات التعلّم من جدولك' } },
+  { href: '/faq', label: { en: 'Questions and answers', ar: 'أسئلة وأجوبة' }, text: { en: 'Short answers before you apply', ar: 'إجابات قصيرة قبل التقديم' } },
 ];
 
 export const footerNav: { title: T; items: Item[] }[] = [

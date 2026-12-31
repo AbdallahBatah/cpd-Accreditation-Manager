@@ -1,6 +1,6 @@
 import Link from 'next/link';
 import { redirect } from 'next/navigation';
-import { Narrow } from '@/components/AccountShell';
+import { Gate } from '@/components/AccountShell';
 import { SignInForm } from '@/components/SignInForm';
 import { current } from '@/lib/access';
 import { words } from '@/lib/form';
@@ -11,10 +11,10 @@ export default async function Page({ params, searchParams }: PageParams) {
   const { lang } = await read(params); const say = words(lang);
   if (await current()) redirect(`/${lang}/account`);
   return (
-    <Narrow title={say('Sign in', 'تسجيل الدخول')}>
+    <Gate lang={lang} area="account" title={say('Sign in', 'تسجيل الدخول')}>
       <SignInForm lang={lang} done={one((await searchParams).done)} />
       <p className="after">{say('No account yet? ', 'ليس لديك حساب؟ ')}<Link href={`/${lang}/account/register`}>{say('Create one', 'أنشئ حساباً')}</Link></p>
       <p className="after"><Link href={`/${lang}/account/check-email`}>{say('I need a new confirmation link', 'أحتاج إلى رابط تأكيد جديد')}</Link></p>
-    </Narrow>
+    </Gate>
   );
 }

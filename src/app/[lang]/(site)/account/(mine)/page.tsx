@@ -1,7 +1,12 @@
+import { desc, eq } from 'drizzle-orm';
 import Link from 'next/link';
+import { StatusTag } from '@/components/ApplicationParts';
 import { Rows } from '@/components/ui';
 import { countryName } from '@/content/countries';
+import { db } from '@/db';
+import { applications } from '@/db/schema';
 import { requireClient } from '@/lib/access';
+import { statusText } from '@/lib/applications';
 import { words } from '@/lib/form';
 import { read, type PageParams } from '@/lib/page';
 
@@ -9,6 +14,8 @@ export const generateMetadata = async ({ params }: PageParams) => ({ title: (awa
 export default async function Page({ params }: PageParams) {
   const { lang } = await read(params); const say = words(lang);
   const { user, organisation: o } = await requireClient(lang);
+  const [app] = await db().select().from(applications).where(eq(applications.organisationId, o.id)).orderBy(desc(applications.updatedAt)).limit(1);
+  const current = app && app.status !== 'cancelled' ? app : null;
   return (
     <section className="band sheet"><div className="wrap">
       <h1 className="acct-title">{say(`Welcome, ${user.name}`, `مرحباً ${user.name}`)}</h1>
@@ -19,9 +26,15 @@ export default async function Page({ params }: PageParams) {
           <p>{say('Your email is confirmed and your account is open. That is separate from accreditation, which needs an application and an independent decision.', 'بريدك مؤكد وحسابك مفتوح. وهذا منفصل عن الاعتماد الذي يحتاج إلى طلب وقرار مستقل.')}</p>
         </div>
         <div className="frame"><div className="in stack">
-          <h2 className="mid">{say('Next: collect your evidence', 'الخطوة التالية: اجمع أدلتك')}</h2>
-          <p>{say('Online applications will open here soon. Preparing now means you can apply without delay.', 'سيُفتح تقديم الطلبات من هنا قريباً. التجهيز من الآن يتيح لك التقديم من دون تأخير.')}</p>
-          <div className="actions"><Link className="btn" href={`/${lang}/readiness`}>{say('Open the evidence checklist', 'افتح قائمة الأدلة')}</Link><Link className="btn line" href={`/${lang}/contact?type=quotation`}>{say('Request a quotation', 'اطلب عرض سعر')}</Link></div>
+          {current ? <>
+            <div className="title-line"><h2 className="mid">{say(`Application ${current.number}`, `الطلب ${current.number}`)}</h2><StatusTag status={current.status} lang={lang} /></div>
+            <p>{statusText[current.status].client[lang]}</p>
+            <div className="actions"><Link className="btn" href={`/${lang}/account/applications/${current.id}`}>{say('Open the application', 'افتح الطلب')}</Link></div>
+          </> : <>
+            <h2 className="mid">{say('Next: start your application', 'الخطوة التالية: ابدأ طلبك')}</h2>
+            <p>{say('Add your activities, fill in their details and upload your evidence. Everything is saved as you go.', 'أضف أنشطتك واملأ بياناتها وارفع أدلتك. ويُحفظ كل شيء أثناء العمل.')}</p>
+            <div className="actions"><Link className="btn" href={`/${lang}/account/applications`}>{say('Start an application', 'ابدأ طلباً')}</Link><Link className="btn line" href={`/${lang}/readiness`}>{say('Open the evidence checklist', 'افتح قائمة الأدلة')}</Link></div>
+          </>}
         </div></div>
       </div>
       <h2 className="mid" style={{ margin: '3.5rem 0 1rem' }}>{say('Your details', 'بياناتك')}</h2>

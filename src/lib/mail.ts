@@ -42,6 +42,26 @@ const templates = {
     lines: [x('A staff account has been made for you. Use the button below to choose your password, then set up an authenticator app on your phone. The link works once and expires after 72 hours.', 'أُنشئ لك حساب موظف. استخدم الزر أدناه لاختيار كلمة مرورك، ثم اربط تطبيق المصادقة على هاتفك. يعمل الرابط مرة واحدة وتنتهي صلاحيته بعد 72 ساعة.')],
     button: x('Set up my account', 'إعداد حسابي'),
   },
+  appReady: {
+    subject: x('Your application is ready to send', 'طلبك جاهز للإرسال'),
+    lines: [x('The fee for your accreditation application is settled. Sign in, check that every part is complete, and send it. Payment does not mean that your activities are accredited.', 'سُوّيت رسوم طلب الاعتماد. سجّل الدخول وتأكد من اكتمال كل الأجزاء، ثم أرسل الطلب. سداد الرسوم لا يعني حصول أنشطتك على الاعتماد.')],
+    button: x('Open my application', 'افتح طلبي'),
+  },
+  appReceived: {
+    subject: x('We have your application', 'استلمنا طلبك'),
+    lines: [x('Your accreditation application has arrived. We will check that nothing is missing and contact you if we need anything else.', 'وصلنا طلب الاعتماد الخاص بك. سنتأكد من عدم وجود نواقص، ونتواصل معك إذا احتجنا إلى أي شيء آخر.')],
+    button: x('Open my application', 'افتح طلبي'),
+  },
+  appItems: {
+    subject: x('We need something for your application', 'نحتاج منك استكمال طلبك'),
+    lines: [x('We checked your application and some points need an answer from you. Sign in to see each one and the date we need it by.', 'راجعنا طلبك، وهناك نقاط تحتاج إلى رد منك. سجّل الدخول لترى كل نقطة والتاريخ المطلوب.')],
+    button: x('See what is needed', 'اعرض المطلوب'),
+  },
+  appComplete: {
+    subject: x('Your application is complete', 'طلبك مكتمل'),
+    lines: [x('Nothing is missing from your application, and it is now waiting for assessment. This is not an accreditation decision.', 'لا توجد نواقص في طلبك، وهو الآن بانتظار التقييم. هذا ليس قراراً بالاعتماد.')],
+    button: x('Open my application', 'افتح طلبي'),
+  },
 } satisfies Record<string, Template>;
 
 const esc = (v: string) => v.replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);

@@ -8,7 +8,7 @@ export const site = {
   registeredOffice: process.env.SITE_REGISTERED_OFFICE ?? '',
   email: process.env.SITE_EMAIL ?? '',
   phone: process.env.SITE_PHONE ?? '',
-  url: (preview ?? process.env.SITE_URL ?? 'https://international-cpd.com').replace(/\/$/, ''),
+  url: (preview ?? process.env.SITE_URL ?? 'https://intcpd.uk').replace(/\/$/, ''),
   // Client accounts stay closed until the company decides to open them.
   accountsOpen: process.env.ACCOUNTS_OPEN === '1',
 };

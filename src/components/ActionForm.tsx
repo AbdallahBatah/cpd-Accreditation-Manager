@@ -1,6 +1,6 @@
 'use client';
 
-import { createContext, startTransition, useActionState, useContext, useEffect, useRef, useState, type InputHTMLAttributes, type ReactNode } from 'react';
+import { createContext, startTransition, useActionState, useContext, useEffect, useRef, useState, type InputHTMLAttributes, type ReactNode, type TextareaHTMLAttributes } from 'react';
 import type { FormState } from '@/lib/form';
 import type { Lang } from '@/lib/i18n';
 
@@ -37,6 +37,42 @@ export function ActionForm({ action, submit, busy, children, className = 'btn', 
   );
 }
 
+/** Saves by itself shortly after typing stops. Saves run one after another, so an older one can never replace a newer one. */
+export function SaveForm({ action, children, text }: { action: Action; children: ReactNode; text: { save: string; saving: string; saved: string; waiting: string } }) {
+  const [state, dispatch, pending] = useActionState(action, null);
+  const [dirty, setDirty] = useState(false);
+  const form = useRef<HTMLFormElement>(null);
+  const timer = useRef<ReturnType<typeof setTimeout>>(undefined);
+  const send = () => {
+    clearTimeout(timer.current);
+    if (!form.current) return;
+    const d = new FormData(form.current);
+    setDirty(false);
+    startTransition(() => dispatch(d));
+  };
+  useEffect(() => () => clearTimeout(timer.current), []);
+  useEffect(() => {
+    if (!dirty && !pending) return;
+    const warn = (e: BeforeUnloadEvent) => e.preventDefault();
+    window.addEventListener('beforeunload', warn);
+    return () => window.removeEventListener('beforeunload', warn);
+  }, [dirty, pending]);
+  return (
+    <Errors.Provider value={state?.errors ?? {}}>
+      <form ref={form} action={dispatch} noValidate
+        onChange={() => { setDirty(true); clearTimeout(timer.current); timer.current = setTimeout(send, 1200); }}
+        onBlur={() => { if (dirty) send(); }}
+        onSubmit={(e) => { e.preventDefault(); send(); }}>
+        {children}
+        <div className="savebar">
+          <button className="btn line">{text.save}</button>
+          <p role="status">{pending ? text.saving : dirty ? text.waiting : state?.message ? <span className={state.ok ? undefined : 'err'}>{state.message}</span> : text.saved}</p>
+        </div>
+      </form>
+    </Errors.Provider>
+  );
+}
+
 export function FieldError({ name }: { name: string }) {
   const error = useContext(Errors)[name];
   return error ? <span className="err" id={`${name}-e`}>{error}</span> : null;
@@ -51,6 +87,20 @@ export function Field({ name, label, hint, optional, ...props }: FieldProps) {
       <label htmlFor={name}>{label}{optional && <span className="muted" style={{ fontWeight: 400 }}> {optional}</span>}</label>
       {hint && <span className="hint" id={`${name}-h`}>{hint}</span>}
       <input id={name} name={name} aria-invalid={!!error} aria-describedby={about} {...props} />
+      <FieldError name={name} />
+    </div>
+  );
+}
+
+type AreaProps = TextareaHTMLAttributes<HTMLTextAreaElement> & { name: string; label: string; hint?: string; optional?: string };
+export function AreaField({ name, label, hint, optional, ...props }: AreaProps) {
+  const error = useContext(Errors)[name];
+  const about = [hint && `${name}-h`, error && `${name}-e`].filter(Boolean).join(' ') || undefined;
+  return (
+    <div className="field">
+      <label htmlFor={name}>{label}{optional && <span className="muted" style={{ fontWeight: 400 }}> {optional}</span>}</label>
+      {hint && <span className="hint" id={`${name}-h`}>{hint}</span>}
+      <textarea id={name} name={name} dir="auto" aria-invalid={!!error} aria-describedby={about} {...props} />
       <FieldError name={name} />
     </div>
   );

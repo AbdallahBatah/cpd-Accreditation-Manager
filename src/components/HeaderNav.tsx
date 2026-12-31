@@ -2,34 +2,106 @@
 
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
-import { useEffect, useState } from 'react';
-import { mainNav } from '@/content/nav';
-import type { Lang } from '@/lib/i18n';
+import { useEffect, useRef, useState, type PointerEvent, type ReactNode } from 'react';
+import { Lookup } from '@/components/ui';
+import { checkLinks, menu, processLinks, type MenuEntry } from '@/content/nav';
+import type { Lang, T } from '@/lib/i18n';
 
-export function HeaderNav({ lang }: { lang: Lang }) {
+export type MenuGroup = { title: T; items: { slug: string; name: T }[] };
+const wide = () => window.matchMedia('(min-width: 68.01rem)').matches;
+
+export function HeaderNav({ lang, groups }: { lang: Lang; groups: MenuGroup[] }) {
   const path = usePathname();
-  const [open, setOpen] = useState(false);
-  useEffect(() => setOpen(false), [path]);
+  const ar = lang === 'ar';
+  const [open, setOpen] = useState(false); // the whole menu, on small screens
+  const [panel, setPanel] = useState<MenuEntry['panel']>();
+  const nav = useRef<HTMLElement>(null);
+  const timer = useRef(0);
+  const later = (next: MenuEntry['panel'], ms: number) => { window.clearTimeout(timer.current); timer.current = window.setTimeout(() => setPanel(next), ms); };
+  const shut = () => { window.clearTimeout(timer.current); setOpen(false); setPanel(undefined); };
+
+  useEffect(() => { shut(); return () => window.clearTimeout(timer.current); }, [path]);
   useEffect(() => {
-    if (!open) return;
-    const close = (e: KeyboardEvent) => e.key === 'Escape' && setOpen(false);
-    window.addEventListener('keydown', close);
-    return () => window.removeEventListener('keydown', close);
-  }, [open]);
+    if (!open && !panel) return;
+    const key = (e: KeyboardEvent) => {
+      if (e.key !== 'Escape') return;
+      const button = nav.current?.querySelector<HTMLElement>('button[aria-expanded="true"]');
+      if (panel && nav.current?.contains(document.activeElement)) button?.focus();
+      if (panel) setPanel(undefined); else setOpen(false);
+    };
+    const outside = (e: Event) => { if (wide() && !nav.current?.contains(e.target as Node)) setPanel(undefined); };
+    window.addEventListener('keydown', key);
+    document.addEventListener('pointerdown', outside);
+    document.addEventListener('focusin', outside);
+    return () => { window.removeEventListener('keydown', key); document.removeEventListener('pointerdown', outside); document.removeEventListener('focusin', outside); };
+  }, [open, panel]);
+
+  const hover = (next: MenuEntry['panel'], ms: number) => (e: PointerEvent) => { if (e.pointerType === 'mouse' && wide()) later(next, ms); };
+  const here = (href: string) => (path === href ? 'page' : path.startsWith(`${href}/`) ? 'true' : undefined);
+  const link = (href: string, children: ReactNode) => <Link href={`/${lang}${href}`} aria-current={here(`/${lang}${href}`)} onClick={shut}>{children}</Link>;
+  const described = (items: typeof checkLinks) => items.map((i) => <li key={i.href}>{link(i.href, <><b>{i.label[lang]}</b><span>{i.text[lang]}</span></>)}</li>);
+
+  const panels: Record<NonNullable<MenuEntry['panel']>, ReactNode> = {
+    categories: (
+      <>
+        <div className="mega-groups">
+          {groups.map((g) => (
+            <div key={g.title.en}>
+              <p className="mega-title">{g.title[lang]}</p>
+              <ul>{g.items.map((s) => <li key={s.slug}>{link(`/accreditation/${s.slug}`, s.name[lang])}</li>)}</ul>
+            </div>
+          ))}
+        </div>
+        <div className="mega-side">
+          <p className="mega-title">{ar ? 'لست متأكداً من فئتك؟' : 'Not sure which one fits?'}</p>
+          <p>{ar ? 'صف لنا نشاطك ونخبرك بالفئة المناسبة وما تحتاجه من أدلة.' : 'Describe your activity and we will tell you the category and the evidence it needs.'}</p>
+          <p>{link('/contact', ar ? 'اسألنا' : 'Ask us')}</p>
+          <p>{link('/accreditation', ar ? 'قارن الفئات التسع' : 'Compare all nine categories')}</p>
+        </div>
+      </>
+    ),
+    process: (
+      <>
+        <ul className="mega-links">{described(processLinks)}</ul>
+        <div className="mega-side">
+          <p className="mega-title">{ar ? 'من يقيّم لا يقرّر' : 'The person who assesses never decides'}</p>
+          <p>{ar ? 'يراجع مقيّم أدلتك، ثم يتخذ القرار شخص آخر لم يشارك في التقييم.' : 'One person reviews your evidence. Someone who took no part in that review makes the decision.'}</p>
+        </div>
+      </>
+    ),
+    check: (
+      <>
+        <ul className="mega-links">{described(checkLinks)}</ul>
+        <div className="mega-side">
+          <p className="mega-title">{ar ? 'التحقق من اعتماد' : 'Verify an accreditation'}</p>
+          <p>{ar ? 'أدخل الرقم المرجعي الظاهر على الشهادة أو الدورة.' : 'Enter the reference shown on the certificate or course.'}</p>
+          <Lookup lang={lang} id="menu-ref" />
+        </div>
+      </>
+    ),
+  };
 
   return (
     <>
-      <button type="button" className="menu-btn" aria-expanded={open} aria-controls="main-nav" onClick={() => setOpen(!open)}>
-        {open ? (lang === 'ar' ? 'إغلاق' : 'Close') : lang === 'ar' ? 'القائمة' : 'Menu'}
+      <button type="button" className="menu-btn" aria-expanded={open} aria-controls="main-nav" onClick={() => { setPanel(undefined); setOpen(!open); }}>
+        {open ? (ar ? 'إغلاق' : 'Close') : ar ? 'القائمة' : 'Menu'}
       </button>
-      <nav id="main-nav" className="mainnav" data-open={open} aria-label={lang === 'ar' ? 'القائمة الرئيسية' : 'Main'}>
-        <ul>
-          {mainNav.map((n) => {
-            const href = `/${lang}${n.href}`;
-            const here = path === href ? 'page' : path.startsWith(`${href}/`) ? 'true' : undefined;
-            return <li key={href}><Link href={href} aria-current={here}>{n.label[lang]}</Link></li>;
+      <nav id="main-nav" ref={nav} className="mainnav" data-open={open} aria-label={ar ? 'القائمة الرئيسية' : 'Main'}>
+        <ul className="bar">
+          {menu.map((m) => {
+            if (!m.panel) return <li key={m.href} onPointerEnter={hover(undefined, 120)}>{link(m.href, m.label[lang])}</li>;
+            const p = m.panel, on = panel === p;
+            return (
+              <li key={m.href} onPointerEnter={hover(p, panel ? 130 : 70)} onPointerLeave={hover(undefined, 260)}>
+                <button type="button" aria-expanded={on} aria-controls={`mega-${p}`}
+                  onClick={(e) => { window.clearTimeout(timer.current); const mouse = e.detail > 0 && wide() && window.matchMedia('(hover: hover)').matches; setPanel(on && !mouse ? undefined : p); }}>
+                  {m.label[lang]}
+                </button>
+                <div className="mega" id={`mega-${p}`} hidden={!on}><div className="wrap">{panels[p]}</div></div>
+              </li>
+            );
           })}
-          <li><Link className="btn" href={`/${lang}/contact?type=quotation`}>{lang === 'ar' ? 'اطلب عرض سعر' : 'Request a quotation'}</Link></li>
+          <li className="cta" onPointerEnter={hover(undefined, 120)}><Link className="btn" href={`/${lang}/contact?type=quotation`} onClick={shut}>{ar ? 'اطلب عرض سعر' : 'Request a quotation'}</Link></li>
         </ul>
       </nav>
     </>
