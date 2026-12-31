@@ -33,6 +33,7 @@ export default async function Layout({ children, params }: { children: React.Rea
       <div className="panel-main">
         <header className="panel-top">
           <p><b><bdi>{me.user.name}</bdi></b></p>
+          <Link href={`/${lang}/staff/security`}>{say('My password', 'كلمة مروري')}</Link>
           <Link href={`/${lang}`} target="_blank">{say('View website', 'عرض الموقع')}</Link>
           <LangSwitch lang={lang} />
           <form action={signOut.bind(null, lang)}><button className="link-btn">{say('Sign out', 'تسجيل الخروج')}</button></form>

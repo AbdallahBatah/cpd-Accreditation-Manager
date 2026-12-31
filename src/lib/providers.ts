@@ -63,8 +63,8 @@ export const accreditedValues = async (p: Provider, from = today(), tx?: Pick<Tx
 };
 
 /** Every client account is also in the list of providers, starting as "applied". */
-export async function addProviderFor(org: typeof organisations.$inferSelect, tx: Tx = db()) {
-  await tx.insert(providers).values({ name: org.legalName, country: org.country, website: org.website, phone: org.phone, kind: org.kind, organisationId: org.id }).onConflictDoNothing();
+export async function addProviderFor(org: typeof organisations.$inferSelect, tx: Tx = db(), more: { ownerId?: string; referredBy?: string } = {}) {
+  await tx.insert(providers).values({ name: org.legalName, country: org.country, website: org.website, phone: org.phone, kind: org.kind, organisationId: org.id, ...more }).onConflictDoNothing();
 }
 export async function providerOf(organisationId: string) {
   const [p] = await db().select().from(providers).where(eq(providers.organisationId, organisationId));

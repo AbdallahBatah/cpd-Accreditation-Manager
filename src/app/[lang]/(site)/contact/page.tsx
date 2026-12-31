@@ -37,7 +37,7 @@ export default async function Page({ params, searchParams }: PageParams) {
             {site.email && <p><a href={`mailto:${site.email}`}><bdi>{site.email}</bdi></a></p>}
             {site.phone && <p><a href={`tel:${site.phone.replace(/[^+\d]/g, '')}`}><bdi>{site.phone}</bdi></a></p>}</>}
         </div>
-        <ContactForm key={`${type}-${service}`} lang={lang} services={services.map(({ slug, name }) => ({ slug, name }))} initialKind={type} initialService={service} />
+        <ContactForm key={`${type}-${service}`} lang={lang} services={services.map(({ slug, name }) => ({ slug, name }))} initialKind={type} initialService={service} referral={one(q.ref).toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 12)} />
       </div></section>
     </>
   );

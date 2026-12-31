@@ -1,4 +1,4 @@
-import { and, asc, count, desc, eq, gte, ilike, isNotNull, lt, lte, or, sql } from 'drizzle-orm';
+import { and, asc, count, desc, eq, gte, ilike, isNotNull, isNull, lt, lte, or, sql } from 'drizzle-orm';
 import Link from 'next/link';
 import { quickStatus } from '@/actions/providers';
 import { ActionForm } from '@/components/ActionForm';
@@ -11,6 +11,7 @@ import { db } from '@/db';
 import { accreditationRecords, certificates, providerPayment, providers, providerStage } from '@/db/schema';
 import { requireFull } from '@/lib/access';
 import { words } from '@/lib/form';
+import { ownerChoices, staffList } from '@/lib/owners';
 import { one, read, type PageParams } from '@/lib/page';
 import { addDays, paymentText, stageText, today, RENEW_DAYS } from '@/lib/providers';
 import { staffTitle } from '@/lib/staff-pages';
@@ -18,21 +19,22 @@ import { staffTitle } from '@/lib/staff-pages';
 export const generateMetadata = staffTitle('/providers');
 export default async function Page({ params, searchParams }: PageParams) {
   const { lang } = await read(params); const say = words(lang); const s = await searchParams;
-  await requireFull(lang);
-  const f = { q: one(s.q).trim().slice(0, 80), stage: one(s.stage), active: one(s.active), payment: one(s.payment), country: one(s.country), ends: one(s.ends) }; const page = pageOf(one(s.page));
+  const { user } = await requireFull(lang);
+  const f = { q: one(s.q).trim().slice(0, 80), stage: one(s.stage), active: one(s.active), payment: one(s.payment), country: one(s.country), ends: one(s.ends), owner: one(s.owner).slice(0, 60) }; const page = pageOf(one(s.page));
   const stage = pick(f.stage, providerStage.enumValues), payment = pick(f.payment, providerPayment.enumValues); const now = today(), soon = addDays(now, RENEW_DAYS);
   const where = and(
     f.q ? or(...[providers.name, providers.nameAr, providers.email, providers.contactName, providers.number].map((c) => ilike(c, likeText(f.q)))) : undefined,
     stage && eq(providers.stage, stage), payment && eq(providers.payment, payment), f.active === 'yes' ? eq(providers.active, true) : f.active === 'no' ? eq(providers.active, false) : undefined,
+    f.owner === 'none' ? isNull(providers.ownerId) : f.owner ? eq(providers.ownerId, f.owner === 'me' ? user.id : f.owner) : undefined,
     isCountry(f.country) ? eq(providers.country, f.country) : undefined,
     f.ends === 'soon' ? and(gte(providers.accreditedUntil, now), lte(providers.accreditedUntil, soon)) : f.ends === 'past' ? lt(providers.accreditedUntil, now) : undefined);
-  const [rows, [all], places, stages] = await Promise.all([
+  const [rows, [all], places, stages, staff] = await Promise.all([
     db().select({ p: providers,
       courses: sql<number>`(select count(*)::int from ${accreditationRecords} where ${accreditationRecords.providerId} = ${providers.id})`,
       certs: sql<number>`(select count(*)::int from ${certificates} where ${certificates.providerId} = ${providers.id})` }).from(providers).where(where).orderBy(desc(providers.createdAt), asc(providers.name)).limit(PER_PAGE).offset((page - 1) * PER_PAGE),
     db().select({ n: count() }).from(providers).where(where),
     db().selectDistinct({ c: providers.country }).from(providers).where(isNotNull(providers.country)),
-    db().select({ s: providers.stage, n: count() }).from(providers).groupBy(providers.stage),
+    db().select({ s: providers.stage, n: count() }).from(providers).groupBy(providers.stage), staffList(),
   ]);
   const path = `/${lang}/staff/providers`;
   const quick = (id: string, act: string, label: string) => <ActionForm compact action={quickStatus.bind(null, lang, id)} submit={label} busy="…" className="link-btn"><input type="hidden" name="do" value={act} /></ActionForm>;
@@ -46,13 +48,14 @@ export default async function Page({ params, searchParams }: PageParams) {
         { name: 'active', label: say('Account', 'الحساب'), value: f.active, options: [['yes', say('Active', 'نشط')], ['no', say('Not active', 'غير نشط')]] },
         { name: 'payment', label: say('Payment', 'الدفع'), value: payment ?? '', options: providerPayment.enumValues.map((v) => [v, paymentText[v][lang]]) },
         { name: 'ends', label: say('Accreditation', 'الاعتماد'), value: f.ends, options: [['soon', say('Ends within 90 days', 'ينتهي خلال 90 يوماً')], ['past', say('Has ended', 'انتهى')]] },
+        { name: 'owner', label: say('Responsible staff', 'الموظف المسؤول'), value: f.owner, options: [['me', say('Me', 'أنا')], ['none', say('Nobody', 'لا أحد')], ...ownerChoices(staff, f.owner)] },
         { name: 'country', label: say('Country', 'البلد'), value: f.country, options: places.map(({ c }): [string, string] => [c, isCountry(c) ? countryName(c, lang) : c]).sort((a, b) => a[1].localeCompare(b[1], lang)) },
       ]} />
       <p className="muted" role="status">{say(`Providers found: ${all.n}`, `عدد المزوّدين: ${all.n}`)}</p>
       {!rows.length ? <p style={{ marginTop: '1rem' }}>{say('Nobody here yet.', 'لا يوجد أحد هنا.')}</p> : <div className="scroll" tabIndex={0} role="region" aria-label={say('Providers', 'المزوّدون')}><table>
         <thead><tr><th>{say('Provider', 'المزوّد')}</th><th>{say('Stage', 'المرحلة')}</th><th>{say('Account', 'الحساب')}</th><th>{say('Payment', 'الدفع')}</th><th>{say('Courses', 'الدورات')}</th><th>{say('Certificates', 'الشهادات')}</th></tr></thead>
         <tbody>{rows.map(({ p, courses, certs }) => <tr key={p.id}>
-          <td><b><Link href={`${path}/${p.id}`}><bdi>{(lang === 'ar' && p.nameAr) || p.name}</bdi></Link></b><br /><span className="muted">{p.kind === 'individual' ? say('Trainer', 'مدرّب') : say('Organisation', 'مؤسسة')}, {isCountry(p.country) ? countryName(p.country, lang) : p.country}{p.number && <><br /><bdi>{p.number}</bdi></>}</span></td>
+          <td><b><Link href={`${path}/${p.id}`}><bdi>{(lang === 'ar' && p.nameAr) || p.name}</bdi></Link></b><br /><span className="muted">{p.kind === 'individual' ? say('Trainer', 'مدرّب') : say('Organisation', 'مؤسسة')}, {isCountry(p.country) ? countryName(p.country, lang) : p.country}{p.number && <><br /><bdi>{p.number}</bdi></>}{p.ownerId && <><br />{say('Responsible: ', 'المسؤول: ')}<bdi>{staff.find((x) => x.id === p.ownerId)?.name}</bdi></>}</span></td>
           <td><StageTag p={p} lang={lang} />{p.accreditedUntil && <><br /><span className="muted">{p.accreditedUntil < now ? say('Ended ', 'انتهى ') : say('Until ', 'حتى ')}{day(p.accreditedUntil, lang)}</span></>}</td>
           <td><ActiveTag p={p} lang={lang} />{quick(p.id, p.active ? 'off' : 'on', p.active ? say('Deactivate', 'إيقاف') : say('Activate', 'تفعيل'))}</td>
           <td><PaymentTag p={p} lang={lang} />{quick(p.id, p.payment === 'paid' ? 'due' : 'paid', p.payment === 'paid' ? say('Mark as not paid', 'سجّل أنه لم يدفع') : say('Mark as paid', 'سجّل أنه دفع'))}</td>

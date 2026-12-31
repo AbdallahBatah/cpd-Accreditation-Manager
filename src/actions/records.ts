@@ -34,7 +34,7 @@ export async function saveProvider(langIn: string, id: string | null, _: FormSta
     kind: field(d, 'kind') === 'individual' ? 'individual' as const : 'organisation' as const, contactName: field(d, 'contactName', 120) || null, email: email || null, phone: field(d, 'phone', 40) || null, notes: field(d, 'notes', 2000) || null, address: field(d, 'address', 250) || null, registrationNumber: field(d, 'registrationNumber', 60) || null };
   const saved = await db().transaction(async (tx) => {
     const [old] = id && isId(id) ? await tx.select({ name: providers.name }).from(providers).where(eq(providers.id, id)) : [];
-    const [row] = id ? isId(id) ? await tx.update(providers).set(values).where(eq(providers.id, id)).returning() : [] : await tx.insert(providers).values(values).returning();
+    const [row] = id ? isId(id) ? await tx.update(providers).set(values).where(eq(providers.id, id)).returning() : [] : await tx.insert(providers).values({ ...values, ownerId: me.user.id }).returning();
     // The client's own account carries the same name, unless they gave it a different one.
     if (row?.organisationId && old && old.name !== name) await tx.update(organisations).set({ legalName: name, updatedAt: new Date() }).where(and(eq(organisations.id, row.organisationId), eq(organisations.legalName, old.name)));
     if (row) await audit({ actorId: me.user.id, action: id ? 'provider.changed' : 'provider.added', subjectId: row.id, detail: { name, listed: values.listed } }, tx);

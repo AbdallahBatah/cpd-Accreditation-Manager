@@ -1,6 +1,6 @@
 import { and, asc, count, desc, eq, ilike, or } from 'drizzle-orm';
 import Link from 'next/link';
-import { Filters, likeText, PER_PAGE, pageOf, Pages } from '@/components/Filters';
+import { Filters, likeText, PER_PAGE, pageOf, Pages, pick } from '@/components/Filters';
 import { CertificateTable } from '@/components/ProviderParts';
 import { day, statusText } from '@/components/RecordResult';
 import { db } from '@/db';
@@ -25,6 +25,8 @@ export default async function Page({ params, searchParams }: PageParams) {
     db().select({ n: count() }).from(certificates).where(where),
     f.batch ? db().select().from(certificateBatches).where(and(eq(certificateBatches.id, f.batch), eq(certificateBatches.providerId, p?.id ?? none))) : [],
   ]);
+  const cq = one(s.cq).trim().toLowerCase().slice(0, 80); const cs = pick(one(s.cs), Object.keys(statusText) as (keyof typeof statusText)[]);
+  const shown = courses.filter((c) => (!cq || c.title.toLowerCase().includes(cq) || c.reference.toLowerCase().includes(cq)) && (!cs || currentStatus(c.status, c.expiresOn) === cs));
   const block = p ? issueBlock(p) : null; const may = !!p && !block && ['owner', 'editor'].includes(membership.role); const live = courses.filter((c) => currentStatus(c.status, c.expiresOn) === 'active');
   return (
     <section className="band sheet"><div className="wrap">
@@ -32,7 +34,8 @@ export default async function Page({ params, searchParams }: PageParams) {
       {batch && <div className="notice good" role="status"><p><b>{say(`Certificates issued: ${all.n}`, `الشهادات الصادرة: ${all.n}`)}</b>{batch.skipped > 0 && say(`. Repeated names left out: ${batch.skipped}`, `. أسماء مكررة لم تُضف: ${batch.skipped}`)}</p><p><a className="btn line" href={`/api/certificates/batch/${batch.id}`} download>{say('Download all as one PDF', 'تنزيلها كلها في ملف PDF واحد')}</a></p></div>}
       {block && courses.length > 0 && <p className="notice">{block[lang]}</p>}
       <div className="block"><h2>{say('Your accredited courses', 'دوراتك المعتمدة')}</h2>
-        {courses.length ? <ul className="plain-list">{courses.map((c) => { const now = currentStatus(c.status, c.expiresOn); return <li key={c.id}><b><bdi>{c.title}</bdi></b> <span className={`status ${now}`}>{statusText[now][lang]}</span><br /><span className="muted"><bdi>{c.reference}</bdi>. {say('Valid until ', 'سارٍ حتى ')}{day(c.expiresOn, lang)}</span><br /><span className="cell-links row">{may && now === 'active' && <Link href={`${path}/issue?course=${c.id}`}>{say('Issue certificates', 'إصدار شهادات')}</Link>}<a href={`/${lang}/verify/${encodeURIComponent(c.reference)}`} target="_blank">{say('Public page', 'صفحة التحقق')}</a></span></li>; })}</ul>
+        {courses.length > 1 && <Filters lang={lang} path={path} items={[{ name: 'cq', label: say('Course name or reference', 'اسم الدورة أو رقمها'), value: cq }, { name: 'cs', label: say('Status', 'الحالة'), value: cs ?? '', options: Object.entries(statusText).map(([k, v]) => [k, v[lang]]) }]} />}
+        {courses.length ? !shown.length ? <p>{say('Nothing matches.', 'لا توجد نتائج.')}</p> : <ul className="plain-list">{shown.map((c) => { const now = currentStatus(c.status, c.expiresOn); return <li key={c.id}><b><bdi>{c.title}</bdi></b> <span className={`status ${now}`}>{statusText[now][lang]}</span><br /><span className="muted"><bdi>{c.reference}</bdi>. {say('Valid until ', 'سارٍ حتى ')}{day(c.expiresOn, lang)}</span><br /><span className="cell-links row">{may && now === 'active' && <Link href={`${path}/issue?course=${c.id}`}>{say('Issue certificates', 'إصدار شهادات')}</Link>}<a href={`/${lang}/verify/${encodeURIComponent(c.reference)}`} target="_blank">{say('Public page', 'صفحة التحقق')}</a></span></li>; })}</ul>
           : <p>{say('Your courses appear here once they are accredited. You can then issue certificates with a QR code. ', 'تظهر دوراتك هنا بعد اعتمادها، وعندها تصدر شهاداتها مع رمز QR. ')}<Link href={`/${lang}/account/applications`}>{say('Go to your applications', 'انتقل إلى طلباتك')}</Link></p>}</div>
       {(all.n > 0 || f.q || f.course || f.batch) && <div className="block"><h2>{say(`Certificates: ${all.n}`, `الشهادات: ${all.n}`)}</h2>
         <Filters lang={lang} path={path} items={[{ name: 'q', label: say('Name or certificate number', 'الاسم أو رقم الشهادة'), value: f.q }, { name: 'course', label: say('Course', 'الدورة'), value: f.course, options: courses.map((c) => [c.id, c.title]) }]} />

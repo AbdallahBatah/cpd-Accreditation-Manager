@@ -1,4 +1,4 @@
-import { and, count, desc, eq, gte, inArray, isNull, lt, lte, sql } from 'drizzle-orm';
+import { and, count, desc, eq, gte, inArray, isNull, lt, lte, ne, sql } from 'drizzle-orm';
 import Link from 'next/link';
 import { takeFullAccess } from '@/actions/staff';
 import { ActionForm } from '@/components/ActionForm';
@@ -38,12 +38,14 @@ export default async function Page({ params, searchParams }: PageParams) {
     n(d.select({ n: count() }).from(providers).where(and(gte(providers.accreditedUntil, today), lte(providers.accreditedUntil, addDays(today, RENEW_DAYS))))),
     n(d.select({ n: count() }).from(certificates)),
   ]) : [[], 0, 0, 0, 0];
+  const mine = has('sales', 'administration') ? await n(d.select({ n: count() }).from(enquiries).where(and(eq(enquiries.ownerId, user.id), ne(enquiries.status, 'closed')))) : 0;
   const overdue = has('finance') ? await n(d.select({ n: count() }).from(invoices).where(and(eq(invoices.kind, 'final'), isNull(invoices.cancelledAt), lt(invoices.dueOn, today), sql`${paidOf} < ${invoices.total}`))) : 0;
   const [logoAt] = logos ? await d.select({ p: providerFiles.providerId }).from(providerFiles).where(and(eq(providerFiles.kind, 'logo'), eq(providerFiles.approved, false))).orderBy(providerFiles.createdAt).limit(1) : [];
   const stage = (s: string) => stages.find((x) => x.s === s)?.n ?? 0;
   const inState = (s: string) => states.find((x) => x.s === s)?.n ?? 0;
   const todo = [
     has('sales', 'administration') && { href: '/enquiries', n: newMail, text: say('New enquiries', 'استفسارات جديدة') },
+    has('sales', 'administration') && { href: '/enquiries?status=all&owner=me', n: mine, text: say('Open enquiries assigned to you', 'استفسارات مفتوحة مسندة إليك') },
     has('sales', 'finance') && { href: '/applications?status=awaiting_quote', n: inState('awaiting_quote'), text: say('Waiting for a quotation', 'بانتظار عرض السعر') },
     has('administration') && { href: '/applications?status=submitted', n: inState('submitted'), text: say('Applications to check', 'طلبات تحتاج إلى فحص') },
     has('finance') && { href: '/invoices?state=overdue', n: overdue, text: say('Overdue invoices', 'فواتير متأخرة') },

@@ -128,6 +128,21 @@ export async function removeFile(langIn: string, id: string, _: FormState): Prom
   return { ok: true };
 }
 
+/** The title and who can see a file. The file itself is replaced by uploading another. */
+export async function editFile(langIn: string, id: string, _: FormState, d: FormData): Promise<FormState> {
+  const lang = asLang(langIn); const say = words(lang); const me = await requireFull(lang);
+  const [f] = isId(id) ? await db().select().from(providerFiles).where(eq(providerFiles.id, id)) : [];
+  const title = field(d, 'title', 200);
+  if (!f || f.kind === 'logo') return { message: say('This file was not found.', 'لم يُعثر على هذا الملف.') };
+  if (title.length < 2) return { errors: { title: say('Enter a title.', 'أدخل عنواناً.') } };
+  await db().transaction(async (tx) => {
+    await tx.update(providerFiles).set({ title, titleAr: d.has('titleAr') ? field(d, 'titleAr', 200) || null : f.titleAr, description: d.has('description') ? field(d, 'description', 500) || null : f.description, ...(f.kind === 'file' ? { shared: d.get('shared') === 'on' } : {}) }).where(eq(providerFiles.id, id));
+    await audit({ actorId: me.user.id, action: 'file.changed', subjectId: f.providerId ?? f.id, detail: { title } }, tx);
+  });
+  fresh(lang);
+  return { ok: true, message: say('Saved.', 'تم الحفظ.') };
+}
+
 export async function markPaid(langIn: string, providerId: string, _: FormState): Promise<FormState> {
   const lang = asLang(langIn); const say = words(lang); const me = await requireFull(lang);
   if (!isId(providerId)) return null;

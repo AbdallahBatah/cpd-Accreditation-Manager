@@ -6,7 +6,7 @@ import { words, type FormState } from '@/lib/form';
 import type { Lang } from '@/lib/i18n';
 import { ActionForm, Field, PasswordField, SelectField, Tick } from './ActionForm';
 
-export function RegisterForm({ lang, action, countries }: { lang: Lang; action: (s: FormState, d: FormData) => Promise<FormState>; countries: [string, string][] }) {
+export function RegisterForm({ lang, action, countries, referral = '' }: { lang: Lang; referral?: string; action: (s: FormState, d: FormData) => Promise<FormState>; countries: [string, string][] }) {
   const say = words(lang);
   const [kind, setKind] = useState('organisation');
   const [noNumber, setNoNumber] = useState(false);
@@ -47,6 +47,7 @@ export function RegisterForm({ lang, action, countries }: { lang: Lang; action: 
           <Field name="instagram" label={say('Instagram profile', 'حساب Instagram')} optional={optional} inputMode="url" dir="ltr" autoComplete="off" maxLength={300} />
         </>}
         <Field name="email" type="email" label={company ? say('Work email', 'بريد العمل الإلكتروني') : say('Email', 'البريد الإلكتروني')} hint={say('We will send a link here to confirm it is yours.', 'سنرسل إليه رابطاً للتأكد من أنه لك.')} dir="ltr" autoComplete="email" maxLength={200} />
+        <Field name="referral" label={say('Referral code', 'كود الإحالة')} optional={optional} defaultValue={referral} maxLength={20} dir="ltr" autoComplete="off" />
         <PasswordField lang={lang} fresh label={say('Password', 'كلمة المرور')} hint={say('At least 12 characters. A few unrelated words work well.', '12 حرفاً على الأقل. بضع كلمات غير مترابطة خيار جيد.')} />
       </fieldset>
 

@@ -15,6 +15,7 @@ export function InviteClientForm({ lang, action, countries }: { lang: Lang; acti
       <div className="pair"><Field name="name" label={say('Full name of the person', 'الاسم الكامل للشخص')} maxLength={120} dir="auto" autoComplete="off" /><Field name="email" type="email" label={say('Email', 'البريد الإلكتروني')} maxLength={200} dir="ltr" autoComplete="off" /></div>
       <div className="pair"><SelectField name="country" label={say('Country', 'البلد')} options={countries} empty={say('Choose a country', 'اختر البلد')} />
         <SelectField name="language" label={say('Language of the invitation', 'لغة الدعوة')} options={[['en', 'English'], ['ar', 'العربية']]} defaultValue={lang} /></div>
+      <Field name="referral" label={say('Referral code', 'كود الإحالة')} optional={optional} hint={say('If another company sent them to you', 'إذا أرسلته إليكم شركة أخرى')} maxLength={20} dir="ltr" autoComplete="off" />
       {company && <Field name="jobTitle" label={say('Role in the organisation', 'الصفة في المؤسسة')} optional={optional} maxLength={120} dir="auto" autoComplete="off" />}
     </ActionForm>
   );

@@ -2,12 +2,12 @@
 
 import { randomUUID } from 'node:crypto';
 import { APIError } from 'better-auth/api';
-import { and, arrayContains, eq, isNull, ne } from 'drizzle-orm';
+import { and, arrayContains, eq, isNull } from 'drizzle-orm';
 import { revalidatePath } from 'next/cache';
 import { headers } from 'next/headers';
 import { redirect } from 'next/navigation';
 import { db } from '@/db';
-import { enquiries, enquiryStatus, sessions, staffMembers, staffRole, twoFactors, users } from '@/db/schema';
+import { enquiries, enquiryStatus, providers, sessions, staffMembers, staffRole, twoFactors, users } from '@/db/schema';
 import { current, requireStaff, type StaffRole } from '@/lib/access';
 import { audit } from '@/lib/audit';
 import { auth, staffReady } from '@/lib/auth';
@@ -15,6 +15,7 @@ import { isFull, mayRead, rolesClash } from '@/lib/roles';
 import { field, isEmail, secretField, words, type FormState, type SharedLink } from '@/lib/form';
 import { asLang, type Lang } from '@/lib/i18n';
 import { handOver, newCode } from '@/lib/links';
+import { staffList, workCounts } from '@/lib/owners';
 import { clearTries, tooMany } from '@/lib/throttle';
 import { cancelTokens } from '@/lib/tokens';
 
@@ -114,7 +115,7 @@ export async function inviteStaff(langIn: string, _: FormState, d: FormData): Pr
 export async function changeStaff(langIn: string, userId: string, _: FormState, d: FormData): Promise<FormState> {
   const lang = asLang(langIn); const say = words(lang);
   const me = await requireStaff(lang, ['system']);
-  if (userId === me.user.id) return { message: say('You cannot change your own access. Ask another system manager.', 'لا يمكنك تغيير صلاحياتك بنفسك. اطلب ذلك من مدير نظام آخر.') };
+  if (userId === me.user.id && field(d, 'do') !== 'hand-over') return { message: say('You cannot change your own access. Ask another system manager.', 'لا يمكنك تغيير صلاحياتك بنفسك. اطلب ذلك من مدير نظام آخر.') };
   const [u] = await db().select().from(users).where(and(eq(users.id, userId), eq(users.kind, 'staff')));
   if (!u) return { message: say('This person was not found.', 'لم يُعثر على هذا الشخص.') };
   const [their] = await db().select({ roles: staffMembers.roles }).from(staffMembers).where(eq(staffMembers.userId, u.id));
@@ -126,21 +127,37 @@ export async function changeStaff(langIn: string, userId: string, _: FormState, 
   const log = (name: string, detail?: Record<string, unknown>) => ({ actorId: me.user.id, action: name, subjectId: u.id, detail });
   let message = say('Saved.', 'تم الحفظ.'); let link: SharedLink | undefined;
 
-  if (action === 'roles') {
-    const picked = readRoles(d, lang, me.full);
+  // Whoever takes over must be able to open client work. "none" leaves it for the unassigned filter to find.
+  const w = (await workCounts())(u.id); const busy = w.companies + w.enquiries > 0; const to = field(d, 'to', 60);
+  const receiver = to && to !== 'none' ? (await staffList()).find((s) => s.id === to && s.able && s.id !== u.id) : undefined;
+  if ((action === 'hand-over' || (action === 'disable' && busy)) && !receiver && to !== 'none') return { errors: { to: say('Choose who takes over the work.', 'اختر من يستلم العمل.') } };
+  const passOn = async (tx: Parameters<Parameters<ReturnType<typeof db>['transaction']>[0]>[0]) => {
+    const ownerId = receiver?.id ?? null;
+    const companies = await tx.update(providers).set({ ownerId }).where(eq(providers.ownerId, u.id)).returning({ id: providers.id });
+    const messages = await tx.update(enquiries).set({ ownerId }).where(eq(enquiries.ownerId, u.id)).returning({ id: enquiries.id });
+    if (companies.length + messages.length) await audit(log('staff.work_handed', { from: u.name, to: receiver?.name ?? 'nobody', companies: companies.length, enquiries: messages.length }), tx);
+  };
+
+  if (action === 'hand-over') {
+    await db().transaction(passOn);
+    message = receiver ? say(`The work is now with ${receiver.name}.`, `انتقل العمل إلى ${receiver.name}.`) : say('The work is now unassigned.', 'أصبح العمل من دون موظف مسؤول.');
+  } else if (action === 'roles') {
+    const picked = readRoles(d, lang, me.full); const name = field(d, 'name', 120);
     if ('problem' in picked) return { message: picked.problem };
     await db().transaction(async (tx) => {
+      if (name.length > 1 && name !== u.name) await tx.update(users).set({ name, updatedAt: new Date() }).where(eq(users.id, u.id));
       await tx.update(staffMembers).set({ roles: picked.roles }).where(eq(staffMembers.userId, u.id));
       await audit(log('staff.roles_changed', { roles: picked.roles }), tx);
     });
   } else if (action === 'disable') {
     await db().transaction(async (tx) => {
+      await passOn(tx);
       await tx.update(users).set({ disabledAt: new Date() }).where(eq(users.id, u.id));
       await tx.delete(sessions).where(eq(sessions.userId, u.id));
       await cancelTokens(u.id, 'staff_invite', tx); await cancelTokens(u.id, 'reset_password', tx);
       await audit(log('staff.disabled'), tx);
     });
-    message = say('Access removed.', 'أُلغي الوصول.');
+    message = receiver ? say(`Access removed. The work is now with ${receiver.name}.`, `أُلغي الوصول، وانتقل العمل إلى ${receiver.name}.`) : say('Access removed.', 'أُلغي الوصول.');
   } else if (action === 'enable') {
     await db().transaction(async (tx) => { await tx.update(users).set({ disabledAt: null }).where(eq(users.id, u.id)); await audit(log('staff.enabled'), tx); });
   } else if (action === 'two-step') {
@@ -157,7 +174,7 @@ export async function changeStaff(langIn: string, userId: string, _: FormState, 
     link = await handOver(kind, u, made);
     message = say('The link is ready. Any earlier link has stopped working.', 'الرابط جاهز. توقفت أي روابط سابقة عن العمل.');
   } else return { message: say('Nothing was changed.', 'لم يتغير شيء.') };
-  revalidatePath(`/${lang}/staff/people`);
+  revalidatePath(`/${lang}/staff`, 'layout');
   return { ok: true, message, link };
 }
 
@@ -189,9 +206,13 @@ export async function setEnquiryStatus(langIn: string, id: string, _: FormState,
     await audit({ actorId: me.user.id, action: 'access.refused', subjectId: id, detail: { area: 'enquiry' } });
     return { message: words(lang)('Your role does not include this message.', 'دورك لا يشمل هذه الرسالة.') };
   }
+  const wanted = d.has('owner') ? field(d, 'owner', 60) || null : row.ownerId;
+  const who = wanted ? (await staffList()).find((s) => s.id === wanted && (s.able || s.id === row.ownerId)) : null;
+  if (wanted && !who) return { message: words(lang)('Choose someone from the list.', 'اختر موظفاً من القائمة.') };
   await db().transaction(async (tx) => {
-    await tx.update(enquiries).set({ status }).where(and(eq(enquiries.id, id), ne(enquiries.status, status)));
-    await audit({ actorId: me.user.id, action: 'enquiry.status', subjectId: id, detail: { from: row.status, to: status } }, tx);
+    await tx.update(enquiries).set({ status, ownerId: wanted }).where(eq(enquiries.id, id));
+    if (status !== row.status) await audit({ actorId: me.user.id, action: 'enquiry.status', subjectId: id, detail: { from: row.status, to: status } }, tx);
+    if (wanted !== row.ownerId) await audit({ actorId: me.user.id, action: 'enquiry.owner', subjectId: id, detail: { to: who?.name ?? 'nobody' } }, tx);
   });
   revalidatePath(`/${lang}/staff/enquiries`);
   return { ok: true, message: words(lang)('Saved.', 'تم الحفظ.') };

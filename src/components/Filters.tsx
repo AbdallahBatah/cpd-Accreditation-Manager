@@ -5,15 +5,16 @@ import type { Lang } from '@/lib/i18n';
 
 export type Filter = { name: string; label: string; value: string; options?: [string, string][]; type?: 'date' };
 /** Search and filters in the page address, so a filtered list can be bookmarked or sent to a colleague. */
-export function Filters({ lang, path, items }: { lang: Lang; path: string; items: Filter[] }) {
+export function Filters({ lang, path, items, keep }: { lang: Lang; path: string; items: Filter[]; /** Sent along and not cleared, such as the open tab. */ keep?: Record<string, string> }) {
   const say = words(lang); const some = items.some((i) => i.value);
   return (
     <form className="filters" method="get" role="search">
+      {keep && Object.entries(keep).map(([k, v]) => <input key={k} type="hidden" name={k} value={v} />)}
       {items.map((i) => (
         <div className={`field${!i.options && !i.type ? ' wide' : ''}`} key={i.name}><label htmlFor={`f-${i.name}`}>{i.label}</label>
           {i.options ? <Picker key={i.value} id={`f-${i.name}`} name={i.name} defaultValue={i.value} empty={say('All', 'الكل')} options={i.options} />
             : <input id={`f-${i.name}`} name={i.name} type={i.type ?? 'search'} defaultValue={i.value} dir={i.type ? undefined : 'auto'} maxLength={80} />}</div>))}
-      <div className="filter-actions"><button className="btn line">{say('Show', 'عرض')}</button>{some && <Link href={path}>{say('Clear filters', 'مسح الفلاتر')}</Link>}</div>
+      <div className="filter-actions"><button className="btn line">{say('Show', 'عرض')}</button>{some && <Link href={keep ? `${path}?${new URLSearchParams(keep)}` : path}>{say('Clear filters', 'مسح الفلاتر')}</Link>}</div>
     </form>
   );
 }

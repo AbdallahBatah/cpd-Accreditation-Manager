@@ -3,18 +3,21 @@ import Link from 'next/link';
 import { askToRenew } from '@/actions/renewal';
 import { ActionForm } from '@/components/ActionForm';
 import { StatusTag } from '@/components/ApplicationParts';
+import { CopyLink } from '@/components/CopyLink';
 import { Figures } from '@/components/Money';
 import { ActiveTag, CompanyHead, PaymentTag, StageTag } from '@/components/ProviderParts';
 import { day } from '@/components/RecordResult';
 import { Rows } from '@/components/ui';
 import { countryName } from '@/content/countries';
 import { db } from '@/db';
-import { applications, certificates, providerFiles } from '@/db/schema';
+import { applications, certificates, providerFiles, providers } from '@/db/schema';
 import { requireClient } from '@/lib/access';
 import { statusText } from '@/lib/applications';
 import { words } from '@/lib/form';
 import { moneyOf } from '@/lib/money';
 import { read, type PageParams } from '@/lib/page';
+import { referralCode } from '@/lib/referrals';
+import { site } from '@/lib/site';
 import { issueBlock, providerOf, renewFrom, today } from '@/lib/providers';
 
 export const generateMetadata = async ({ params }: PageParams) => ({ title: (await read(params)).ar ? 'حسابي' : 'My account' });
@@ -27,6 +30,8 @@ export default async function Page({ params }: PageParams) {
   const [unpaid] = p ? await db().select({ n: count() }).from(certificates).where(and(eq(certificates.providerId, p.id), eq(certificates.paid, false))) : [{ n: 0 }];
   const [logo] = p ? await db().select({ id: providerFiles.id }).from(providerFiles).where(and(eq(providerFiles.providerId, p.id), eq(providerFiles.kind, 'logo'), eq(providerFiles.approved, true))) : [];
   const bills = p && ['owner', 'finance'].includes(membership.role) ? await moneyOf(p.id) : null;
+  const mayRefer = !!p?.active && !['suspended', 'rejected'].includes(p.stage); const code = p && mayRefer ? await referralCode(p) : '';
+  const [sent] = p && mayRefer ? await db().select({ n: count() }).from(providers).where(eq(providers.referredBy, p.id)) : [{ n: 0 }];
   const daysLeft = until ? Math.round((Date.parse(until) - Date.parse(today())) / 86_400_000) : 0;
   // Before accreditation there is no fee on record, so "not paid" would be wrong.
   const billed = p && !['applied', 'rejected'].includes(p.stage);
@@ -63,6 +68,9 @@ export default async function Page({ params }: PageParams) {
           </>}
         </div></div>
       </div>
+      {code && <div className="group" id="referral" style={{ marginTop: '3.5rem' }}><div className="stack"><h2>{say('Your referral code', 'كود الإحالة الخاص بك')}</h2><p className="muted">{say('Give it to others who want their training accredited. We then know that you sent them.', 'أعطه لمن يريد اعتماد تدريبه، فنعرف أنك من أرسله إلينا.')}</p></div><div className="stack">
+        <p className="mid"><b><bdi>{code}</bdi></b></p><CopyLink lang={lang} url={`${site.url}/${lang}/account/register?ref=${code}`} message={say('Get your training accredited by International CPD:', 'اعتمد تدريبك لدى International CPD:')} />
+        <p>{say(`Companies that joined with your code: ${sent.n}`, `شركات انضمت بكودك: ${sent.n}`)}</p></div></div>}
       <h2 className="mid" style={{ margin: '3.5rem 0 1rem' }}>{say('Your details', 'بياناتك')}</h2>
       <Rows rows={[
         [say('Name', 'الاسم'), <bdi key="n">{o.legalName}</bdi>],

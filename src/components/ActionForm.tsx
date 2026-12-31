@@ -98,14 +98,14 @@ export function Field({ name, label, hint, optional, ...props }: FieldProps) {
 }
 
 type AreaProps = TextareaHTMLAttributes<HTMLTextAreaElement> & { name: string; label: string; hint?: string; optional?: string };
-export function AreaField({ name, label, hint, optional, ...props }: AreaProps) {
+export function AreaField({ name, label, hint, optional, id = name, ...props }: AreaProps) {
   const error = useContext(Errors)[name];
-  const about = [hint && `${name}-h`, error && `${name}-e`].filter(Boolean).join(' ') || undefined;
+  const about = [hint && `${id}-h`, error && `${name}-e`].filter(Boolean).join(' ') || undefined;
   return (
     <div className="field">
-      <label htmlFor={name}>{label}{optional && <span className="muted" style={{ fontWeight: 400 }}> {optional}</span>}</label>
-      {hint && <span className="hint" id={`${name}-h`}>{hint}</span>}
-      <textarea id={name} name={name} dir="auto" aria-invalid={!!error} aria-describedby={about} {...props} />
+      <label htmlFor={id}>{label}{optional && <span className="muted" style={{ fontWeight: 400 }}> {optional}</span>}</label>
+      {hint && <span className="hint" id={`${id}-h`}>{hint}</span>}
+      <textarea id={id} name={name} dir="auto" aria-invalid={!!error} aria-describedby={about} {...props} />
       <FieldError name={name} />
     </div>
   );

@@ -9,6 +9,7 @@ import { redirect } from 'next/navigation';
 import { after } from 'next/server';
 import { isCountry } from '@/content/countries';
 import { addProviderFor } from '@/lib/providers';
+import { cleanCode, referrerOf } from '@/lib/referrals';
 import { db } from '@/db';
 import { consents, credentials, memberships, organisations, sessions, users } from '@/db/schema';
 import { current, requireClient } from '@/lib/access';
@@ -60,6 +61,8 @@ export async function register(langIn: string, _: FormState, d: FormData): Promi
     if (v.noLinkedin ? v.linkedinException.length < 5 : !webAddress(v.linkedin, LINKEDIN)) errors[v.noLinkedin ? 'linkedinException' : 'linkedin'] = v.noLinkedin ? reason : say('Enter your LinkedIn address, or tick the box below.', 'أدخل رابط حسابك في LinkedIn أو حدد الخيار أدناه.');
     if (v.instagram && !webAddress(v.instagram, INSTAGRAM)) errors.instagram = say('Enter an address that starts with instagram.com.', 'أدخل رابطاً يبدأ بـ instagram.com.');
   }
+  const code = cleanCode(field(d, 'referral', 20)); const referrer = await referrerOf(code);
+  if (code && !referrer) errors.referral = say('We do not recognise this code. Check it, or leave the box empty.', 'لم نتعرف على هذا الكود. تأكد منه أو اترك الخانة فارغة.');
   if (d.get('terms') !== 'on') errors.terms = say('Please read and accept these to continue.', 'يرجى قراءتها والموافقة عليها للمتابعة.');
   if (Object.keys(errors).length) return { errors, message: say('Some details need correcting.', 'بعض البيانات تحتاج إلى تصحيح.') };
 
@@ -77,7 +80,7 @@ export async function register(langIn: string, _: FormState, d: FormData): Promi
       ? { kind: 'organisation', legalName: v.legalName, country: v.country, registrationNumber: v.noNumber ? null : v.registrationNumber, registrationException: v.noNumber ? v.registrationException : null, website: v.website ? webAddress(v.website) : null }
       : { kind: 'individual', legalName: v.name, country: v.country, linkedin: v.noLinkedin ? null : webAddress(v.linkedin, LINKEDIN), linkedinException: v.noLinkedin ? v.linkedinException : null, instagram: v.instagram ? webAddress(v.instagram, INSTAGRAM) : null },
     ).returning();
-    await addProviderFor(org, tx);
+    await addProviderFor(org, tx, { referredBy: referrer?.id });
     await tx.insert(memberships).values({ organisationId: org.id, userId: id, role: 'owner', jobTitle: company ? v.jobTitle : null });
     const agreed = { userId: id, version: legalEdition(), language: lang };
     await tx.insert(consents).values([
@@ -230,7 +233,7 @@ export async function changePassword(langIn: string, _: FormState, d: FormData):
     return { errors: { currentPassword: say('This is not your current password.', 'هذه ليست كلمة مرورك الحالية.') } };
   }
   await audit({ actorId: me.user.id, action: 'password.changed' });
-  after(() => sendMail('changed', me.user, '/account/forgot'));
+  after(() => sendMail('changed', me.user, `/${me.user.kind === 'staff' ? 'staff' : 'account'}/forgot`));
   return { ok: true, message: say('Password changed. Other devices have been signed out.', 'تم تغيير كلمة المرور، وسُجّل خروج الأجهزة الأخرى.') };
 }
 

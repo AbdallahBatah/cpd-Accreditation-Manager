@@ -1,11 +1,13 @@
 import { and, asc, count, desc, eq, isNull } from 'drizzle-orm';
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
-import { decideLogo, markPaid, openAccount, quickStatus, removeFile, saveStatus } from '@/actions/providers';
+import { markRewarded, setOwner, setReferrer } from '@/actions/owners';
+import { decideLogo, editFile, markPaid, openAccount, quickStatus, removeFile, saveStatus } from '@/actions/providers';
 import { removeProvider } from '@/actions/records';
-import { ActionForm, Field, SelectField } from '@/components/ActionForm';
+import { ActionForm, Field, SelectField, Tick } from '@/components/ActionForm';
 import { StatusTag } from '@/components/ApplicationParts';
 import { People } from '@/components/People';
+import { CopyLink } from '@/components/CopyLink';
 import { MoneyFile } from '@/components/Money';
 import { CertificateTable, CompanyHead, UploadForm, UploadNote, Signatures } from '@/components/ProviderParts';
 import { ProviderForm } from '@/components/RecordForms';
@@ -19,6 +21,9 @@ import { ACCEPT, fileSize } from '@/lib/file-types';
 import { signaturesOf } from '@/lib/certificate-extras';
 import { words } from '@/lib/form';
 import { moneyOf } from '@/lib/money';
+import { ownerChoices, staffList } from '@/lib/owners';
+import { referralCode } from '@/lib/referrals';
+import { site } from '@/lib/site';
 import { one, read, type PageParams } from '@/lib/page';
 import { addDays, billingText, issueBlock, nameLetters, stageText, today, RENEW_DAYS } from '@/lib/providers';
 import { currentStatus } from '@/lib/records';
@@ -31,7 +36,7 @@ export default async function Page({ params, searchParams }: PageParams<{ id: st
   await requireFull(lang);
   const [p] = isId(id) ? await db().select().from(providers).where(eq(providers.id, id)) : [];
   if (!p) notFound();
-  const [courses, certs, [total], [unpaid], files, people, apps] = await Promise.all([
+  const [courses, certs, [total], [unpaid], files, people, apps, staff, sent, others, code] = await Promise.all([
     db().select().from(accreditationRecords).where(eq(accreditationRecords.providerId, id)).orderBy(desc(accreditationRecords.createdAt)),
     db().select().from(certificates).where(eq(certificates.providerId, id)).orderBy(desc(certificates.createdAt)).limit(5),
     db().select({ n: count() }).from(certificates).where(eq(certificates.providerId, id)),
@@ -39,7 +44,9 @@ export default async function Page({ params, searchParams }: PageParams<{ id: st
     db().select().from(providerFiles).where(eq(providerFiles.providerId, id)).orderBy(desc(providerFiles.createdAt)),
     p.organisationId ? db().select({ u: users, m: memberships }).from(memberships).innerJoin(users, eq(users.id, memberships.userId)).where(and(eq(memberships.organisationId, p.organisationId), isNull(memberships.revokedAt))).orderBy(asc(memberships.createdAt)) : [],
     p.organisationId ? db().select().from(applications).where(eq(applications.organisationId, p.organisationId)).orderBy(desc(applications.createdAt)) : [],
+    staffList(), db().select().from(providers).where(eq(providers.referredBy, id)).orderBy(desc(providers.createdAt)), db().select({ id: providers.id, name: providers.name, nameAr: providers.nameAr }).from(providers).orderBy(asc(providers.name)), referralCode(p),
   ]);
+  const editing = (f: (typeof files)[number]) => <details className="sure"><summary>{say('Edit', 'تعديل')}</summary><ActionForm compact action={editFile.bind(null, lang, f.id)} submit={say('Save', 'حفظ')} busy="…" className="btn line"><Field name="title" id={`t-${f.id}`} label={say('Title', 'العنوان')} defaultValue={f.title} maxLength={200} dir="auto" />{f.kind === 'file' && <Tick name="shared" defaultChecked={f.shared}>{say('Show it to the company in its account', 'إظهاره للشركة في حسابها')}</Tick>}</ActionForm></details>;
   const invited = people.length > 0 && people.every(({ u }) => !u.emailVerified && !u.disabledAt);
   const block = issueBlock(p); const agreements = files.filter((f) => f.kind === 'agreement'); const papers = files.filter((f) => f.kind === 'file'); const logo = files.find((f) => f.kind === 'logo' && f.approved), waiting = files.find((f) => f.kind === 'logo' && !f.approved); const path = `/${lang}/staff`;
   const ending = p.stage === 'accredited' && p.accreditedUntil && p.accreditedUntil <= addDays(today(), RENEW_DAYS);
@@ -55,7 +62,7 @@ export default async function Page({ params, searchParams }: PageParams<{ id: st
       <p><Link href={`${path}/providers`}>{say('All providers', 'كل المزوّدين')}</Link></p>
       <CompanyHead p={p} lang={lang} logo={logo?.id} title={[p.kind === 'individual' ? say('Trainer', 'مدرّب') : say('Organisation', 'مؤسسة'), isCountry(p.country) ? countryName(p.country, lang) : p.country, p.contactName].filter(Boolean).join(say(', ', '، '))}>
         <p className="contact">{p.email && <a href={`mailto:${p.email}`}><bdi>{p.email}</bdi></a>}{p.phone && <a href={`tel:${p.phone.replace(/[^+\d]/g, '')}`}><bdi>{p.phone}</bdi></a>}{p.website && <a href={p.website} target="_blank" rel="noreferrer"><bdi>{new URL(p.website).host}</bdi></a>}</p></CompanyHead>
-      <nav className="jump" aria-label={say('Sections', 'الأقسام')}>{[['details', say('Edit details', 'تعديل البيانات')], ['status', say('Status', 'الحالة')], ['money', say('Money and invoices', 'المالية والفواتير')], ['courses', say('Courses', 'الدورات')], ['certificates', say('Certificates', 'الشهادات')], ['access', say('Access', 'الدخول')], ['company-files', say('Files', 'الملفات')]].map(([h, t]) => <a key={h} href={`#${h}`}>{t}</a>)}</nav>
+      <nav className="jump" aria-label={say('Sections', 'الأقسام')}>{[['details', say('Edit details', 'تعديل البيانات')], ['status', say('Status', 'الحالة')], ['money', say('Money and invoices', 'المالية والفواتير')], ['courses', say('Courses', 'الدورات')], ['certificates', say('Certificates', 'الشهادات')], ['access', say('Access', 'الدخول')], ['company-files', say('Files', 'الملفات')], ['referral', say('Responsible and referral', 'المسؤول والإحالة')]].map(([h, t]) => <a key={h} href={`#${h}`}>{t}</a>)}</nav>
       {one(s.done) === 'added' && <p className="notice good" role="status">{say('Added. Set the status below, then open an account and add courses.', 'أُضيف المزوّد. حدد حالته أدناه، ثم افتح له حساباً وأضف دوراته.')}</p>}
       <p className={`notice ${block ? '' : 'good'}`}>{block ? <><b>{say('Cannot issue certificates now. ', 'لا يستطيع إصدار الشهادات الآن. ')}</b>{block[lang]}</> : say('Can issue certificates for the current courses below.', 'يستطيع إصدار الشهادات للدورات السارية أدناه.')}</p>
       {ending && <div className="notice bad"><p>{p.accreditedUntil! < today() ? say('The accreditation ended on ', 'انتهى الاعتماد في ') : say('The accreditation ends on ', 'ينتهي الاعتماد في ')}{day(p.accreditedUntil!, lang)}.</p><ActionForm compact action={quickStatus.bind(null, lang, id)} submit={say('Renew for one year', 'تجديد لمدة سنة')} busy="…" className="btn line"><input type="hidden" name="do" value="renew" /></ActionForm></div>}
@@ -92,15 +99,21 @@ export default async function Page({ params, searchParams }: PageParams<{ id: st
         <UploadForm lang={lang} kind="logo" provider={id} submit={logo ? say('Replace the logo', 'استبدال الشعار') : say('Upload the logo', 'رفع الشعار')} /></div></div>
       <div className="group"><h2>{say('Signatures for certificates', 'تواقيع الشهادات')}</h2><Signatures lang={lang} list={await signaturesOf([p.id])} provider={p.id} manage /></div>
       <div className="group"><div className="stack"><h2>{say('Agreements', 'الاتفاقيات')}</h2><p className="muted">{say('The provider can download these from its account.', 'يستطيع المزوّد تنزيلها من حسابه.')}</p></div><div className="stack">
-        {agreements.length > 0 && <ul className="plain-list">{agreements.map((f) => <li key={f.id}><a href={`/api/provider-files/${f.id}`}><bdi>{f.title}</bdi></a> <span className="muted">{fileSize(f.size, lang)}, {stamp(f.createdAt, lang)}</span><ActionForm compact action={removeFile.bind(null, lang, f.id)} submit={say('Delete', 'حذف')} busy="…" className="link-btn" /></li>)}</ul>}
+        {agreements.length > 0 && <ul className="plain-list">{agreements.map((f) => <li key={f.id}><a href={`/api/provider-files/${f.id}`}><bdi>{f.title}</bdi></a> <span className="muted">{fileSize(f.size, lang)}, {stamp(f.createdAt, lang)}</span>{editing(f)}<ActionForm compact action={removeFile.bind(null, lang, f.id)} submit={say('Delete', 'حذف')} busy="…" className="link-btn" /></li>)}</ul>}
         <UploadForm lang={lang} kind="agreement" provider={id} titled submit={say('Upload the agreement', 'رفع الاتفاقية')} /></div></div>
       <div className="group" id="company-files"><div className="stack"><h2>{say('Company files', 'ملفات الشركة')}</h2><p className="muted">{say('Upload several files at once.', 'يمكنك رفع عدة ملفات معاً.')}</p></div><div className="stack">
-        {papers.length > 0 && <ul className="plain-list">{papers.map((f) => <li key={f.id}><a href={`/api/provider-files/${f.id}`}><bdi>{f.title}</bdi></a> <span className="muted">{fileSize(f.size, lang)}, {stamp(f.createdAt, lang)}, {f.shared ? say('the company can see it', 'تراه الشركة') : say('staff only', 'للموظفين فقط')}</span><ActionForm compact action={removeFile.bind(null, lang, f.id)} submit={say('Delete', 'حذف')} busy="…" className="link-btn" /></li>)}</ul>}
+        {papers.length > 0 && <ul className="plain-list">{papers.map((f) => <li key={f.id}><a href={`/api/provider-files/${f.id}`}><bdi>{f.title}</bdi></a> <span className="muted">{fileSize(f.size, lang)}, {stamp(f.createdAt, lang)}, {f.shared ? say('the company can see it', 'تراه الشركة') : say('staff only', 'للموظفين فقط')}</span>{editing(f)}<ActionForm compact action={removeFile.bind(null, lang, f.id)} submit={say('Delete', 'حذف')} busy="…" className="link-btn" /></li>)}</ul>}
         <form method="post" encType="multipart/form-data" action={`/api/provider-files?lang=${lang}&kind=file&provider=${id}`}>
           <div className="field"><label htmlFor="files-f">{say('Files', 'الملفات')}</label><span className="hint">{say('Up to 10 files, 10 MB each and 25 MB together. PDF, Office or images.', 'حتى 10 ملفات، كل ملف حتى 10 م.ب ومجموعها حتى 25 م.ب. ملفات PDF أو Office أو صور.')}</span><input id="files-f" name="file" type="file" multiple required accept={ACCEPT} /></div>
           <div className="field"><label htmlFor="files-t">{say('Title', 'العنوان')} <span className="muted" style={{ fontWeight: 400 }}>{say('(optional)', '(اختياري)')}</span></label><input id="files-t" name="title" maxLength={200} dir="auto" autoComplete="off" /></div>
           <label className="check"><input type="checkbox" name="shared" /><span>{say('Show them to the company in its account', 'إظهارها للشركة في حسابها')}</span></label><div className="gap" />
           <button className="btn line">{say('Upload files', 'رفع الملفات')}</button></form></div></div>
+      <div className="group" id="referral"><h2>{say('Responsible staff member', 'الموظف المسؤول')}</h2><ActionForm action={setOwner.bind(null, lang, id)} submit={say('Save', 'حفظ')} busy="…" className="btn line"><SelectField name="owner" label={say('Who looks after this company?', 'من يتابع هذه الشركة؟')} empty={say('Nobody', 'لا أحد')} options={ownerChoices(staff, p.ownerId)} defaultValue={p.ownerId ?? ''} /></ActionForm></div>
+      <div className="group"><div className="stack"><h2>{say('Referrals', 'الإحالات')}</h2><p className="muted">{say('Give any discount as a line on the invoice, then tick it off here.', 'أضف الخصم سطراً في الفاتورة، ثم سجّله هنا.')}</p></div><div className="stack">
+        <p>{say('Referral code: ', 'كود الإحالة: ')}<b><bdi>{code}</bdi></b></p><CopyLink lang={lang} url={`${site.url}/${lang}/account/register?ref=${code}`} message={say('Get your training accredited by International CPD:', 'اعتمد تدريبك لدى International CPD:')} />
+        <h3>{say(`Companies it sent to us: ${sent.length}`, `شركات أحالتها إلينا: ${sent.length}`)}</h3>
+        {sent.length > 0 && <ul className="plain-list">{sent.map((x) => <li key={x.id}><b><Link href={`${path}/providers/${x.id}`}><bdi>{(lang === 'ar' && x.nameAr) || x.name}</bdi></Link></b> <span className="muted">{stageText[x.stage][lang]}. {x.referralRewardedAt ? say(`Discount given ${stamp(x.referralRewardedAt, lang)}`, `سُجّل الخصم ${stamp(x.referralRewardedAt, lang)}`) : say('No discount given yet', 'لم يُمنح خصم بعد')}</span><ActionForm compact action={markRewarded.bind(null, lang, x.id)} submit={x.referralRewardedAt ? say('Undo', 'تراجع') : say('Mark the discount as given', 'سجّل أن الخصم مُنح')} busy="…" className="link-btn"><input type="hidden" name="do" value={x.referralRewardedAt ? 'no' : 'yes'} /></ActionForm></li>)}</ul>}
+        <ActionForm action={setReferrer.bind(null, lang, id)} submit={say('Save', 'حفظ')} busy="…" className="btn line"><SelectField name="referredBy" label={say('Who referred this company to us?', 'من أحال هذه الشركة إلينا؟')} empty={say('Nobody', 'لا أحد')} options={others.filter((x) => x.id !== id).map((x) => [x.id, (lang === 'ar' && x.nameAr) || x.name])} defaultValue={p.referredBy ?? ''} /></ActionForm></div></div>
       {apps.length > 0 && <div className="group"><h2>{say('Applications', 'الطلبات')}</h2><ul className="plain-list">{apps.map((a) => <li key={a.id}>{a.status === 'draft' ? a.number : <Link href={`${path}/applications/${a.id}`}>{a.number}</Link>} <StatusTag status={a.status} lang={lang} /></li>)}</ul></div>}
       <div className="group"><h2>{say('History', 'المسيرة')}</h2><ul className="plain-list">{journey.map((j, i) => <li key={i}><bdi>{j.text}</bdi> <span className="muted">{day(j.at.toISOString().slice(0, 10), lang)}</span></li>)}</ul></div>
     </div></section>

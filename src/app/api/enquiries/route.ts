@@ -20,6 +20,7 @@ const body = z.object({
   services: z.array(z.string()).max(12).default([]).transform((v) => v.filter((s) => slugs.includes(s))),
   activityCount: z.number().int().min(1).max(5000).nullish(),
   message: z.string().trim().min(10).max(4000),
+  referral: optional(20).transform((v) => v?.toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 12) || null),
   website: z.string().max(200).optional(),
 });
 

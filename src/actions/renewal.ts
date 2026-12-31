@@ -20,7 +20,7 @@ export async function askToRenew(langIn: string): Promise<FormState> {
   if (!p || p.stage !== 'accredited' || !p.accreditedUntil || renewFrom(p.accreditedUntil) > today()) return { message: say('Renewal is not open yet.', 'لم يُفتح التجديد بعد.') };
   if (await tooMany(`renew:${p.id}`, 1, 24 * 60)) return { ok: true, message: say('We already have your request and will contact you.', 'طلبك موجود لدينا وسنتواصل معك.') };
   await db().transaction(async (tx) => {
-    await tx.insert(enquiries).values({ language: lang, kind: 'renewal', name: me.user.name, email: me.user.email, organisation: p.name.slice(0, 160), message: say(`Request to renew accreditation ${p.number ?? ''}, valid until ${p.accreditedUntil}. Sent from the provider account.`, `طلب تجديد الاعتماد ${p.number ?? ''}، الساري حتى ${p.accreditedUntil}. أُرسل من حساب المزوّد.`) });
+    await tx.insert(enquiries).values({ language: lang, kind: 'renewal', ownerId: p.ownerId, name: me.user.name, email: me.user.email, organisation: p.name.slice(0, 160), message: say(`Request to renew accreditation ${p.number ?? ''}, valid until ${p.accreditedUntil}. Sent from the provider account.`, `طلب تجديد الاعتماد ${p.number ?? ''}، الساري حتى ${p.accreditedUntil}. أُرسل من حساب المزوّد.`) });
     await audit({ actorId: me.user.id, action: 'provider.renewal_asked', subjectId: p.id, detail: { name: p.name } }, tx);
   });
   after(() => tellStaff('staffEnquiry', ['sales', 'administration'], '/staff/enquiries'));

@@ -50,6 +50,13 @@
       "when": 1798734831619,
       "tag": "0006_money",
       "breakpoints": true
+    },
+    {
+      "idx": 7,
+      "version": "7",
+      "when": 1798735924250,
+      "tag": "0007_staff_referral",
+      "breakpoints": true
     }
   ]
 }

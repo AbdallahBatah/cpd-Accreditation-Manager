@@ -24,6 +24,9 @@ export const enquiries = pgTable(
     services: text('services').array().notNull().default([]),
     activityCount: integer('activity_count'),
     message: text('message').notNull(),
+    // The member of staff who looks after it, and a referral code the person typed or arrived with.
+    ownerId: text('owner_id').references((): AnyPgColumn => users.id),
+    referral: text('referral'),
   },
   (t) => [index('enquiries_email_created_idx').on(t.email, t.createdAt)],
 );
@@ -58,6 +61,12 @@ export const providers = pgTable('providers', {
   address: text('address'),
   registrationNumber: text('registration_number'),
   notes: text('notes'),
+  // The member of staff who looks after this company. It gives them no extra permission.
+  ownerId: text('owner_id').references((): AnyPgColumn => users.id),
+  referralCode: text('referral_code').unique(),
+  referredBy: uuid('referred_by').references((): AnyPgColumn => providers.id),
+  // When the referring company got its discount for this one.
+  referralRewardedAt: timestamp('referral_rewarded_at', { withTimezone: true }),
   createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
 });
 

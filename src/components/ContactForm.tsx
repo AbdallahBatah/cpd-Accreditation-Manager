@@ -25,7 +25,7 @@ const hints: Record<string, [string, string]> = {
   privacy: ['Say what you would like us to do with your data.', 'اذكر ما الذي تريد أن نفعله ببياناتك.'],
 };
 
-export function ContactForm({ lang, services, initialKind, initialService }: { lang: Lang; services: Pick<Service, 'slug' | 'name'>[]; initialKind: string; initialService: string }) {
+export function ContactForm({ lang, services, initialKind, initialService, referral = '' }: { lang: Lang; referral?: string; services: Pick<Service, 'slug' | 'name'>[]; initialKind: string; initialService: string }) {
   const ar = lang === 'ar';
   const say = (en: string, arabic: string) => (ar ? arabic : en);
   const [kind, setKind] = useState(kinds.some(([k]) => k === initialKind) ? initialKind : 'quotation');
@@ -61,7 +61,7 @@ export function ContactForm({ lang, services, initialKind, initialService }: { l
         method: 'POST', headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           language: lang, kind, name: text('name'), email: text('email'), organisation: text('organisation'), country: text('country'),
-          services: d.getAll('services').map(String), activityCount: count ? Number(count) : null, message: text('message'), website: text('website'),
+          services: d.getAll('services').map(String), activityCount: count ? Number(count) : null, message: text('message'), referral: text('referral'), website: text('website'),
         }),
       });
       if (res.ok) { setState('sent'); requestAnimationFrame(() => doneRef.current?.focus()); return; }
@@ -105,6 +105,7 @@ export function ContactForm({ lang, services, initialKind, initialService }: { l
         <fieldset><legend>{say('What do you want accredited?', 'ما الذي تريد اعتماده؟')}</legend>
           <div className="checks">{services.map((s) => <label className="check" key={s.slug}><input type="checkbox" name="services" value={s.slug} defaultChecked={s.slug === initialService} /><span>{s.name[lang]}</span></label>)}</div></fieldset>
         {field('activityCount', say('How many activities in total?', 'كم عدد الأنشطة إجمالاً؟'), { type: 'number', min: 1, max: 5000, inputMode: 'numeric' })}
+        {field('referral', say('Referral code', 'كود الإحالة'), { defaultValue: referral, maxLength: 20, dir: 'ltr', autoComplete: 'off' })}
       </>}
       {kind !== 'quotation' && initialService && <input type="hidden" name="services" value={initialService} />}
       <div className="field"><label htmlFor="message">{say('Your message', 'رسالتك')}</label>
