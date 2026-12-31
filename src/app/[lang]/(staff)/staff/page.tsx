@@ -9,7 +9,7 @@ import { requireStaff } from '@/lib/access';
 import { eventName } from '@/lib/event-names';
 import { words } from '@/lib/form';
 import { one, read, type PageParams } from '@/lib/page';
-import { addDays } from '@/lib/providers';
+import { addDays, RENEW_DAYS } from '@/lib/providers';
 import { isFull, roleNames, salesKinds } from '@/lib/roles';
 import { menuFor } from '@/lib/staff-pages';
 import { stamp } from '@/lib/stamp';
@@ -34,7 +34,7 @@ export default async function Page({ params, searchParams }: PageParams) {
     d.select({ s: providers.stage, n: count() }).from(providers).groupBy(providers.stage),
     n(d.select({ n: count() }).from(providers).where(and(eq(providers.payment, 'due'), eq(providers.active, true)))),
     n(d.select({ n: count() }).from(providerFiles).where(and(eq(providerFiles.kind, 'logo'), eq(providerFiles.approved, false)))),
-    n(d.select({ n: count() }).from(providers).where(and(gte(providers.accreditedUntil, today), lte(providers.accreditedUntil, addDays(today, 60))))),
+    n(d.select({ n: count() }).from(providers).where(and(gte(providers.accreditedUntil, today), lte(providers.accreditedUntil, addDays(today, RENEW_DAYS))))),
     n(d.select({ n: count() }).from(certificates)),
   ]) : [[], 0, 0, 0, 0];
   const [logoAt] = logos ? await d.select({ p: providerFiles.providerId }).from(providerFiles).where(and(eq(providerFiles.kind, 'logo'), eq(providerFiles.approved, false))).orderBy(providerFiles.createdAt).limit(1) : [];

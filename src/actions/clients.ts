@@ -58,7 +58,6 @@ export async function addMember(langIn: string, orgId: string, _: FormState, d: 
   const me = await requireStaff(lang, ['administration']);
   const [org] = isId(orgId) ? await db().select().from(organisations).where(eq(organisations.id, orgId)) : [];
   if (!org) return gone(lang);
-  if (org.kind === 'individual') return { message: say('An individual account has one person only.', 'الحساب الفردي لشخص واحد فقط.') };
   const errors: Record<string, string> = {};
   const person = readPerson(d, lang, errors);
   const role = clientRole.enumValues.find((r) => r === field(d, 'role') && r !== 'owner');
@@ -73,7 +72,7 @@ export async function addMember(langIn: string, orgId: string, _: FormState, d: 
     return newCode('client_invite', id, tx);
   });
   if (!code) return { errors: { email: say('This address already has an account.', 'لهذا البريد حساب بالفعل.') } };
-  revalidatePath(`/${lang}/staff/clients/${orgId}`);
+  revalidatePath(`/${lang}/staff`, 'layout');
   return { ok: true, message: say('Added. Send them this link.', 'أُضيف. أرسل إليه هذا الرابط.'), link: await handOver('client_invite', { id, ...person }, code) };
 }
 
@@ -107,7 +106,7 @@ export async function changeMember(langIn: string, orgId: string, userId: string
     if (!role || m.role === 'owner') return { message: say('Nothing was changed.', 'لم يتغير شيء.') };
     await db().transaction(async (tx) => { await tx.update(memberships).set({ role }).where(eq(memberships.id, m.id)); await audit(log('client.role_changed', { role }), tx); });
   } else return { message: say('Nothing was changed.', 'لم يتغير شيء.') };
-  revalidatePath(`/${lang}/staff/clients/${orgId}`);
+  revalidatePath(`/${lang}/staff`, 'layout');
   return answer;
 }
 

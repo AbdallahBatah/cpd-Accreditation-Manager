@@ -11,7 +11,7 @@ import { requireFull } from '@/lib/access';
 import { isId } from '@/lib/applications';
 import { words } from '@/lib/form';
 import { one, read, type PageParams } from '@/lib/page';
-import { newProviderNumber, today, yearFrom } from '@/lib/providers';
+import { newCourseReference, today, yearFrom } from '@/lib/providers';
 import { currentStatus } from '@/lib/records';
 import { staffTitle } from '@/lib/staff-pages';
 
@@ -27,7 +27,7 @@ export default async function Page({ params, searchParams }: PageParams) {
     state === 'active' ? and(eq(accreditationRecords.status, 'active'), gte(accreditationRecords.expiresOn, now)) : state === 'expired' ? or(eq(accreditationRecords.status, 'expired'), and(eq(accreditationRecords.status, 'active'), lt(accreditationRecords.expiresOn, now))) : state && eq(accreditationRecords.status, state));
   // Opened from an application: what the client wrote about the activity is filled in.
   const from = one(s.activity); const [activity] = isId(from) ? await db().select({ title: activities.title, category: activities.category, providerId: providers.id }).from(activities).innerJoin(applications, eq(applications.id, activities.applicationId)).leftJoin(providers, eq(providers.organisationId, applications.organisationId)).where(and(eq(activities.id, from), isNull(activities.removedAt), eq(applications.status, 'complete'))) : [];
-  const start = { reference: newProviderNumber(), issuedOn: now, expiresOn: yearFrom(now), title: activity?.title, category: activity?.category, providerId: activity?.providerId ?? (f.provider || undefined) };
+  const start = { reference: newCourseReference(), issuedOn: now, expiresOn: yearFrom(now), title: activity?.title, category: activity?.category, providerId: activity?.providerId ?? (f.provider || undefined) };
   const [rows, [all], list] = await Promise.all([
     db().select({ r: accreditationRecords, provider: providers.name }).from(accreditationRecords).innerJoin(providers, eq(providers.id, accreditationRecords.providerId))
       .where(where).orderBy(desc(accreditationRecords.createdAt)).limit(PER_PAGE).offset((page - 1) * PER_PAGE),

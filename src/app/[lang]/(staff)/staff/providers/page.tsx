@@ -12,7 +12,7 @@ import { accreditationRecords, certificates, providerPayment, providers, provide
 import { requireFull } from '@/lib/access';
 import { words } from '@/lib/form';
 import { one, read, type PageParams } from '@/lib/page';
-import { addDays, paymentText, stageText, today } from '@/lib/providers';
+import { addDays, paymentText, stageText, today, RENEW_DAYS } from '@/lib/providers';
 import { staffTitle } from '@/lib/staff-pages';
 
 export const generateMetadata = staffTitle('/providers');
@@ -20,7 +20,7 @@ export default async function Page({ params, searchParams }: PageParams) {
   const { lang } = await read(params); const say = words(lang); const s = await searchParams;
   await requireFull(lang);
   const f = { q: one(s.q).trim().slice(0, 80), stage: one(s.stage), active: one(s.active), payment: one(s.payment), country: one(s.country), ends: one(s.ends) }; const page = pageOf(one(s.page));
-  const stage = pick(f.stage, providerStage.enumValues), payment = pick(f.payment, providerPayment.enumValues); const now = today(), soon = addDays(now, 60);
+  const stage = pick(f.stage, providerStage.enumValues), payment = pick(f.payment, providerPayment.enumValues); const now = today(), soon = addDays(now, RENEW_DAYS);
   const where = and(
     f.q ? or(...[providers.name, providers.nameAr, providers.email, providers.contactName, providers.number].map((c) => ilike(c, likeText(f.q)))) : undefined,
     stage && eq(providers.stage, stage), payment && eq(providers.payment, payment), f.active === 'yes' ? eq(providers.active, true) : f.active === 'no' ? eq(providers.active, false) : undefined,

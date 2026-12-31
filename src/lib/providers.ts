@@ -32,12 +32,34 @@ export function issueBlock(p: Provider): T | null {
   return null;
 }
 
-export const newProviderNumber = () => `ICPD-${today().slice(0, 4)}-${String(randomInt(1_000_000)).padStart(6, '0')}`;
+/** Suggested for a course. The form lets staff change it. */
+export const newCourseReference = () => `ICPD-${today().slice(0, 4)}-${String(randomInt(1_000_000)).padStart(6, '0')}`;
+
+/** Notices start 90 days before the end (policy ICPD-011), and renewal opens on the same day. */
+export const RENEW_DAYS = 90;
+export const renewFrom = (until: string) => addDays(until, -RENEW_DAYS);
+
+const latin: Record<string, string> = { ا: 'A', أ: 'A', إ: 'I', آ: 'A', ء: 'A', ع: 'A', ى: 'A', ب: 'B', ت: 'T', ط: 'T', ث: 'TH', ج: 'J', ح: 'H', ه: 'H', ة: 'H', خ: 'KH', د: 'D', ض: 'D', ذ: 'DH', ر: 'R', ز: 'Z', ظ: 'Z', س: 'S', ص: 'S', ش: 'SH', غ: 'GH', ف: 'F', ق: 'Q', ك: 'K', ل: 'L', م: 'M', ن: 'N', و: 'W', ؤ: 'W', ي: 'Y', ئ: 'Y' };
+/** The first two letters of the name in English letters. An Arabic name is spelled out, without "company" or "institution" in front. */
+export function nameLetters(name: string) {
+  const plain = name.trim().replace(/^(شركة|مؤسسة)\s+/, '').replace(/^ال(?=[\u0621-\u064A]{2})/, '');
+  const letters = [...plain.replace(/[\u0621-\u064A]/g, (c) => latin[c] ?? '').normalize('NFD').toUpperCase()].filter((c) => /[A-Z]/.test(c));
+  return letters.length > 1 ? letters.slice(0, 2).join('') : `${letters[0] ?? 'C'}${letters.length ? 'X' : 'P'}`;
+}
+
+/** Such as RE-2026-483920. Tries again in the rare case that another provider already has the number. */
+export async function newProviderNumber(name: string, year: string, tx: Pick<Tx, 'select'> = db()) {
+  for (;;) {
+    const number = `${nameLetters(name)}-${year}-${String(randomInt(100_000, 1_000_000))}`;
+    const [other] = await tx.select({ id: providers.id }).from(providers).where(eq(providers.number, number));
+    if (!other) return number;
+  }
+}
 
 /** What becoming accredited fills in, without replacing anything already set. */
-export const accreditedValues = (p: Provider, from = today()) => {
+export const accreditedValues = async (p: Provider, from = today(), tx?: Pick<Tx, 'select'>) => {
   const accreditedOn = p.accreditedOn ?? from;
-  return { stage: 'accredited' as const, number: p.number ?? newProviderNumber(), accreditedOn, accreditedUntil: p.accreditedUntil ?? yearFrom(accreditedOn) };
+  return { stage: 'accredited' as const, number: p.number ?? await newProviderNumber(p.name, accreditedOn.slice(0, 4), tx), accreditedOn, accreditedUntil: p.accreditedUntil ?? yearFrom(accreditedOn) };
 };
 
 /** Every client account is also in the list of providers, starting as "applied". */

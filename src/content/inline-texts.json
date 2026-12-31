@@ -955,6 +955,30 @@
    "ar": "أبلغ عن رقم"
   },
   {
+   "en": "Not current",
+   "ar": "غير سارٍ حالياً"
+  },
+  {
+   "en": "Accreditation number",
+   "ar": "رقم الاعتماد"
+  },
+  {
+   "en": "Accredited from",
+   "ar": "معتمد من"
+  },
+  {
+   "en": "Valid until",
+   "ar": "سارٍ حتى"
+  },
+  {
+   "en": "This number belongs to the provider. Accreditation covers only the activities listed here, not everything the provider offers.",
+   "ar": "هذا الرقم يخص المزوّد. ويشمل الاعتماد الأنشطة المذكورة هنا فقط، وليس كل ما يقدمه."
+  },
+  {
+   "en": "Report something that does not match",
+   "ar": "أبلغ عن شيء غير متطابق"
+  },
+  {
    "en": "Awarded to",
    "ar": "مُنحت إلى"
   },
@@ -995,10 +1019,6 @@
    "ar": "أُلغيت هذه الشهادة، فلا تعتمد عليها."
   },
   {
-   "en": "Report something that does not match",
-   "ar": "أبلغ عن شيء غير متطابق"
-  },
-  {
    "en": "Reference",
    "ar": "الرقم المرجعي"
   },
@@ -1009,10 +1029,6 @@
   {
    "en": "Delivery",
    "ar": "طريقة التقديم"
-  },
-  {
-   "en": "Valid until",
-   "ar": "سارٍ حتى"
   },
   {
    "en": "How to read a record or certificate",

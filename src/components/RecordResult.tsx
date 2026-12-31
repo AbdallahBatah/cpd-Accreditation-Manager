@@ -5,7 +5,7 @@ import { serviceBySlug } from '@/content/services';
 import type { Lang, T } from '@/lib/i18n';
 import { text, wording } from '@/lib/content';
 import { certificateStatusText, findCertificate, isCertificateNumber } from '@/lib/certificates';
-import { cleanReference, findRecord, type PublicStatus } from '@/lib/records';
+import { cleanReference, findProvider, findRecord, type PublicStatus } from '@/lib/records';
 
 export const statusText: Record<PublicStatus, T> = {
   active: { en: 'Current', ar: 'سارٍ' }, expired: { en: 'Expired', ar: 'منتهٍ' },
@@ -26,9 +26,9 @@ export const day = (v: string, lang: Lang) =>
 export async function VerifyView({ lang, reference }: { lang: Lang; reference: string }) {
   const L = wording(lang);
   const ref = cleanReference(reference);
-  let result: Awaited<ReturnType<typeof findRecord>> | 'error' = null; let certificate: Awaited<ReturnType<typeof findCertificate>> = null;
+  let result: Awaited<ReturnType<typeof findRecord>> | 'error' = null; let certificate: Awaited<ReturnType<typeof findCertificate>> = null; let provider: Awaited<ReturnType<typeof findProvider>> = null;
   if (ref) {
-    try { if (isCertificateNumber(ref)) certificate = await findCertificate(ref); else result = await findRecord(ref); } catch (e) {
+    try { if (isCertificateNumber(ref)) certificate = await findCertificate(ref); else { result = await findRecord(ref); if (!result) provider = await findProvider(ref); } } catch (e) {
       console.error('Record lookup failed:', e instanceof Error ? e.message : 'unknown error');
       result = 'error';
     }
@@ -42,9 +42,21 @@ export async function VerifyView({ lang, reference }: { lang: Lang; reference: s
         <div aria-live="polite">
           {!ref && <div className="notice"><h2 style={{ fontSize: '1.25rem' }}>{L({ en: 'Where to find the number', ar: 'أين تجد الرقم' })}</h2><p>{L({ en: 'On a certificate, it is at the bottom and starts with CERT. You can also scan the QR code. A course has its own number beside the International CPD mark on the provider’s page or brochure.', ar: 'تجده أسفل الشهادة ويبدأ بـ CERT، ويمكنك أيضاً مسح رمز QR. وللدورة رقم خاص بها بجانب علامة International CPD في صفحة المزوّد أو كتيّبه.' })}</p></div>}
           {result === 'error' && <div className="notice bad"><h2 style={{ fontSize: '1.25rem' }}>{L({ en: 'We cannot check records right now', ar: 'لا يمكننا التحقق من السجلات الآن' })}</h2><p>{L({ en: 'This says nothing about the accreditation itself. Please try again in a few minutes.', ar: 'لا يعني ذلك شيئاً عن الاعتماد نفسه. يرجى المحاولة بعد دقائق.' })}</p></div>}
-          {ref && result === null && !certificate && <div className="notice bad"><h2 style={{ fontSize: '1.25rem' }}>{L({ en: 'No record with this number', ar: 'لا يوجد سجل بهذا الرقم' })}</h2>
+          {ref && result === null && !certificate && !provider && <div className="notice bad"><h2 style={{ fontSize: '1.25rem' }}>{L({ en: 'No record with this number', ar: 'لا يوجد سجل بهذا الرقم' })}</h2>
             <p>{L({ en: 'Check the number and try again. If it is printed correctly and still not found, tell us so we can look into it.', ar: 'راجع الرقم وحاول مرة أخرى. وإذا كان مطبوعاً بشكل صحيح ولم نجده، فأخبرنا لنتحقق من الأمر.' })}</p>
             <p><Link href={`/${lang}/contact?type=record`}>{L({ en: 'Report a number', ar: 'أبلغ عن رقم' })}</Link></p></div>}
+          {provider && <div className="frame"><div className="in">
+            <span className={`status ${provider.paused ? '' : provider.status}`}>{provider.paused ? L({ en: 'Not current', ar: 'غير سارٍ حالياً' }) : text(statusText[provider.status])[lang]}</span>
+            <h2 style={{ margin: '1rem 0 1.2rem', fontSize: '1.6rem' }}><bdi>{provider.name}</bdi></h2>
+            <Rows tight rows={[
+              [L({ en: 'Accreditation number', ar: 'رقم الاعتماد' }), <bdi key="n">{provider.number}</bdi>],
+              ...(provider.from ? [[L({ en: 'Accredited from', ar: 'معتمد من' }), day(provider.from, lang)] as [string, string]] : []),
+              [L({ en: 'Valid until', ar: 'سارٍ حتى' }), day(provider.until, lang)],
+            ]} />
+            <p style={{ marginTop: '1.2rem' }}>{L({ en: 'This number belongs to the provider. Accreditation covers only the activities listed here, not everything the provider offers.', ar: 'هذا الرقم يخص المزوّد. ويشمل الاعتماد الأنشطة المذكورة هنا فقط، وليس كل ما يقدمه.' })}</p>
+            {!provider.paused && provider.status === 'active' && provider.courses.length > 0 && <ul className="plain-list" style={{ marginTop: '1rem' }}>{provider.courses.map((c) => <li key={c.reference}><Link href={`/${lang}/verify/${encodeURIComponent(c.reference)}`}><bdi>{c.title}</bdi></Link></li>)}</ul>}
+            <p style={{ marginTop: '.8rem' }}><Link href={`/${lang}/contact?type=record`}>{L({ en: 'Report something that does not match', ar: 'أبلغ عن شيء غير متطابق' })}</Link></p>
+          </div></div>}
           {certificate && <div className="frame"><div className="in">
             <span className={`status ${certificate.status === 'issued' ? 'active' : ''}`}>{text(certificateStatusText[certificate.status])[lang]}</span>
             <h2 style={{ margin: '1rem 0 1.2rem', fontSize: '1.6rem' }}><bdi>{certificate.title}</bdi></h2>

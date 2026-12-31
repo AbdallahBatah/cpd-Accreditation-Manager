@@ -88,7 +88,7 @@ export async function saveRecord(langIn: string, id: string | null, _: FormState
       await audit({ actorId: me.user.id, action: was ? 'record.changed' : 'record.added', subjectId: row.id, detail: { reference, status, provider: provider.name, ...(fields && { fields }), ...(was && was.status !== status && { from: was.status }) } }, tx);
       // The first approved course makes its provider accredited, as in the earlier program.
       if (!was && ['applied', 'pending_payment', 'active'].includes(provider.stage)) {
-        const now = accreditedValues(provider, issuedOn);
+        const now = await accreditedValues(provider, issuedOn, tx);
         await tx.update(providers).set(now).where(eq(providers.id, provider.id));
         await audit({ actorId: me.user.id, action: 'provider.status', subjectId: provider.id, detail: { name: provider.name, stage: 'accredited', from: provider.stage } }, tx);
         after(() => tellAccredited(provider.organisationId));

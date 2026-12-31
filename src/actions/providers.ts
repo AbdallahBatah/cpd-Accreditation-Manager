@@ -34,7 +34,7 @@ export async function saveStatus(langIn: string, id: string, _: FormState, d: Fo
   if (number && !/^[A-Z0-9][A-Z0-9/._-]{3,59}$/.test(number)) errors.number = say('Use at least 4 characters: English letters, numbers and dashes, with no spaces.', 'استخدم 4 خانات على الأقل: أحرف إنجليزية وأرقام وشرطات من دون مسافات.');
   if (Object.keys(errors).length) return { errors };
   const dates = { number: number || null, accreditedOn: on || null, accreditedUntil: until || null };
-  const values = { stage, payment, billing, active: field(d, 'active') !== 'no', ...dates, ...(stage === 'accredited' ? accreditedValues({ ...p, ...dates }) : {}) };
+  const values = { stage, payment, billing, active: field(d, 'active') !== 'no', ...dates, ...(stage === 'accredited' ? await accreditedValues({ ...p, ...dates }) : {}) };
   const changed = Object.entries(values).filter(([k, v]) => p[k as keyof typeof p] !== v).map(([k]) => k);
   try {
     await db().transaction(async (tx) => {

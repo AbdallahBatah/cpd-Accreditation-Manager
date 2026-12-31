@@ -86,7 +86,7 @@ export function Field({ name, label, hint, optional, ...props }: FieldProps) {
   const about = [hint && `${name}-h`, error && `${name}-e`].filter(Boolean).join(' ') || undefined;
   return (
     <div className="field">
-      <label htmlFor={name}>{label}{optional && <span className="muted" style={{ fontWeight: 400 }}> {optional}</span>}</label>
+      <label htmlFor={props.id ?? name}>{label}{optional && <span className="muted" style={{ fontWeight: 400 }}> {optional}</span>}</label>
       {hint && <span className="hint" id={`${name}-h`}>{hint}</span>}
       <input id={name} name={name} aria-invalid={!!error} aria-describedby={about} {...props} />
       <FieldError name={name} />

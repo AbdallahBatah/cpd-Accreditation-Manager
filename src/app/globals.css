@@ -589,3 +589,4 @@ footer .more { display: flex; flex-wrap: wrap; gap: 0.3rem 1.6rem; margin-top: 1
 .cell-links.row { flex-direction: row; flex-wrap: wrap; gap: 0.2rem 1.4rem; }
 td form .link-btn { white-space: nowrap; }
 @media (max-width: 30rem) { .filters .wide { grid-column: auto; } }
+.tags.plain { margin: 0; }

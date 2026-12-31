@@ -5,6 +5,7 @@ import { decideLogo, markPaid, openAccount, quickStatus, removeFile, saveStatus 
 import { removeProvider } from '@/actions/records';
 import { ActionForm, Field, SelectField } from '@/components/ActionForm';
 import { StatusTag } from '@/components/ApplicationParts';
+import { People } from '@/components/People';
 import { ActiveTag, CertificateTable, PaymentTag, StageTag, UploadForm, UploadNote } from '@/components/ProviderParts';
 import { ProviderForm } from '@/components/RecordForms';
 import { day, statusText } from '@/components/RecordResult';
@@ -15,7 +16,7 @@ import { isId } from '@/lib/applications';
 import { fileSize } from '@/lib/file-types';
 import { words } from '@/lib/form';
 import { one, read, type PageParams } from '@/lib/page';
-import { addDays, billingText, issueBlock, stageText, today } from '@/lib/providers';
+import { addDays, billingText, issueBlock, nameLetters, stageText, today, RENEW_DAYS } from '@/lib/providers';
 import { currentStatus } from '@/lib/records';
 import { staffTitle } from '@/lib/staff-pages';
 import { stamp } from '@/lib/stamp';
@@ -32,12 +33,12 @@ export default async function Page({ params, searchParams }: PageParams<{ id: st
     db().select({ n: count() }).from(certificates).where(eq(certificates.providerId, id)),
     db().select({ n: count() }).from(certificates).where(and(eq(certificates.providerId, id), eq(certificates.paid, false))),
     db().select().from(providerFiles).where(eq(providerFiles.providerId, id)).orderBy(desc(providerFiles.createdAt)),
-    p.organisationId ? db().select({ u: users }).from(memberships).innerJoin(users, eq(users.id, memberships.userId)).where(and(eq(memberships.organisationId, p.organisationId), isNull(memberships.revokedAt))).orderBy(asc(memberships.createdAt)) : [],
+    p.organisationId ? db().select({ u: users, m: memberships }).from(memberships).innerJoin(users, eq(users.id, memberships.userId)).where(and(eq(memberships.organisationId, p.organisationId), isNull(memberships.revokedAt))).orderBy(asc(memberships.createdAt)) : [],
     p.organisationId ? db().select().from(applications).where(eq(applications.organisationId, p.organisationId)).orderBy(desc(applications.createdAt)) : [],
   ]);
   const invited = people.length > 0 && people.every(({ u }) => !u.emailVerified && !u.disabledAt);
   const block = issueBlock(p); const agreements = files.filter((f) => f.kind === 'agreement'); const logo = files.find((f) => f.kind === 'logo' && f.approved), waiting = files.find((f) => f.kind === 'logo' && !f.approved); const path = `/${lang}/staff`;
-  const ending = p.stage === 'accredited' && p.accreditedUntil && p.accreditedUntil <= addDays(today(), 60);
+  const ending = p.stage === 'accredited' && p.accreditedUntil && p.accreditedUntil <= addDays(today(), RENEW_DAYS);
   const journey = [
     { at: p.createdAt, text: say('Added to the list', 'أُضيف إلى القائمة') }, ...(p.accreditedOn ? [{ at: new Date(p.accreditedOn), text: say('Accredited', 'حصل على الاعتماد') }] : []),
     ...apps.map((a) => ({ at: a.createdAt, text: say(`Application ${a.number}`, `الطلب ${a.number}`) })), ...courses.map((c) => ({ at: c.createdAt, text: say(`Course added: ${c.title}`, `أُضيفت دورة: ${c.title}`) })), ...agreements.map((a) => ({ at: a.createdAt, text: say(`Agreement: ${a.title}`, `اتفاقية: ${a.title}`) })),
@@ -59,7 +60,7 @@ export default async function Page({ params, searchParams }: PageParams<{ id: st
           <div className="pair"><SelectField name="stage" label={say('Stage', 'المرحلة')} options={providerStage.enumValues.map((v) => [v, stageText[v][lang]])} defaultValue={p.stage} /><SelectField name="active" label={say('Account', 'الحساب')} options={[['yes', say('Active', 'نشط')], ['no', say('Not active', 'غير نشط')]]} defaultValue={p.active ? 'yes' : 'no'} /></div>
           <div className="pair"><SelectField name="payment" label={say('Payment', 'الدفع')} options={[['paid', say('Paid', 'دفع')], ['due', say('Not paid', 'لم يدفع')]]} defaultValue={p.payment} /><SelectField name="billing" label={say('Certificate fees', 'رسوم الشهادات')} options={providerBilling.enumValues.map((v) => [v, billingText[v][lang]])} defaultValue={p.billing} /></div>
           <div className="pair"><Field name="accreditedOn" type="date" label={say('Accredited from', 'معتمد من')} defaultValue={p.accreditedOn ?? ''} /><Field name="accreditedUntil" type="date" label={say('Accredited until', 'معتمد حتى')} defaultValue={p.accreditedUntil ?? ''} /></div>
-          <Field name="number" label={say('Accreditation number', 'رقم الاعتماد')} hint={say('Left empty, a number and one year of dates are filled in when you choose "Accredited".', 'إذا تركته فارغاً، يُنشأ الرقم ومدة سنة تلقائياً عند اختيار «معتمد».')} defaultValue={p.number ?? ''} maxLength={60} dir="ltr" autoComplete="off" />
+          <Field name="number" label={say('Accreditation number', 'رقم الاعتماد')} hint={say(`Made automatically when you choose "Accredited", such as ${nameLetters(p.name)}-${today().slice(0, 4)}-483920. To get a new one, empty the box and save.`, `يُنشأ تلقائياً عند اختيار «معتمد»، مثل ${nameLetters(p.name)}-${today().slice(0, 4)}-483920. للحصول على رقم جديد، أفرغ الخانة واحفظ.`)} defaultValue={p.number ?? ''} maxLength={60} dir="ltr" autoComplete="off" />
         </ActionForm></div>
 
       <div className="group"><div className="stack"><h2>{say('Courses', 'الدورات')}</h2><p><Link className="btn line" href={`${path}/courses?provider=${id}#add`}>{say('Add a course', 'إضافة دورة')}</Link></p></div>
@@ -69,10 +70,11 @@ export default async function Page({ params, searchParams }: PageParams<{ id: st
         {unpaid.n > 0 && <div className="notice"><p>{say(`Not paid yet: ${unpaid.n}`, `شهادات لم تُدفع بعد: ${unpaid.n}`)}</p><ActionForm compact action={markPaid.bind(null, lang, id)} submit={say('Mark all as paid', 'سجّلها كلها مدفوعة')} busy="…" className="btn line" /></div>}
         {certs.length ? <CertificateTable lang={lang} rows={certs} staff /> : <p>{say('None issued yet.', 'لم تصدر أي شهادة بعد.')}</p>}</div>
 
-      <div className="group"><h2>{say('Sign-in account', 'حساب الدخول')}</h2><div className="stack">
-        {p.organisationId ? <><ul className="plain-list">{people.map(({ u }) => <li key={u.id}><b><bdi>{u.name}</bdi></b>, <bdi>{u.email}</bdi> <span className="muted">{u.disabledAt ? say('Access removed', 'أُلغي الوصول') : u.emailVerified ? say('Active', 'نشط') : say('Has not opened the account yet', 'لم يفعّل الحساب بعد')}</span></li>)}</ul><p><Link href={`${path}/clients/${p.organisationId}`}>{say('Links, passwords and colleagues', 'الروابط وكلمات المرور والزملاء')}</Link></p></>
-          : <p>{say('No account yet. Open one so the provider can sign in and issue certificates.', 'لا يوجد حساب بعد. افتح حساباً ليدخل المزوّد ويصدر الشهادات.')}</p>}
-        {(!p.organisationId || invited) && <ActionForm key="open" lang={lang} action={openAccount.bind(null, lang, id)} submit={p.organisationId ? say('New invitation link', 'رابط دعوة جديد') : say('Make invitation link', 'أنشئ رابط الدعوة')} busy="…" className={p.organisationId ? 'btn line' : 'btn'}>{!p.organisationId && <><div className="pair"><Field name="name" label={say('Full name of the person', 'الاسم الكامل للشخص')} defaultValue={p.contactName ?? ''} maxLength={120} dir="auto" autoComplete="off" /><Field name="email" type="email" label={say('Email', 'البريد الإلكتروني')} defaultValue={p.email ?? ''} maxLength={200} dir="ltr" autoComplete="off" /></div><SelectField name="language" label={say('Language of the invitation', 'لغة الدعوة')} options={[['en', 'English'], ['ar', 'العربية']]} defaultValue={lang} /></>}</ActionForm>}</div></div>
+      {(!p.organisationId || invited) && <div className="group"><h2>{say('Sign-in account', 'حساب الدخول')}</h2><div className="stack">
+        <p>{p.organisationId ? say('The owner has not opened the account yet. You can make a new link.', 'لم يفعّل صاحب الحساب حسابه بعد. يمكنك إنشاء رابط جديد.') : say('No account yet. Open one so the provider can sign in and issue certificates. You can then add more people to it.', 'لا يوجد حساب بعد. افتح حساباً ليدخل المزوّد ويصدر الشهادات، ثم أضف إليه أشخاصاً آخرين.')}</p>
+        <ActionForm key="open" lang={lang} action={openAccount.bind(null, lang, id)} submit={p.organisationId ? say('New invitation link', 'رابط دعوة جديد') : say('Make invitation link', 'أنشئ رابط الدعوة')} busy="…" className={p.organisationId ? 'btn line' : 'btn'}>{!p.organisationId && <><div className="pair"><Field name="name" label={say('Full name of the person', 'الاسم الكامل للشخص')} defaultValue={p.contactName ?? ''} maxLength={120} dir="auto" autoComplete="off" /><Field name="email" type="email" label={say('Email', 'البريد الإلكتروني')} defaultValue={p.email ?? ''} maxLength={200} dir="ltr" autoComplete="off" /></div><SelectField name="language" label={say('Language of the invitation', 'لغة الدعوة')} options={[['en', 'English'], ['ar', 'العربية']]} defaultValue={lang} /></>}</ActionForm>
+      </div></div>}
+      {p.organisationId && <div className="block"><div className="title-line"><h2>{say(`People with access: ${people.length}`, `من يدخل إلى الحساب: ${people.length}`)}</h2><Link href={`${path}/clients/${p.organisationId}`}>{say('Client account', 'حساب العميل')}</Link></div><People lang={lang} orgId={p.organisationId} people={people} manage waiting={invited} /></div>}
 
       <UploadNote result={one(s.upload)} lang={lang} />
       <div className="group"><div className="stack"><h2>{say('Logo on certificates', 'الشعار على الشهادات')}</h2></div><div className="stack">

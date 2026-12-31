@@ -24,6 +24,15 @@ export async function findRecord(reference: string) {
   return row ? { ...row, status: currentStatus(row.status, row.expiresOn) } : null;
 }
 
+/** A provider's own accreditation number, with the activities it covers today. */
+export async function findProvider(number: string) {
+  const [row] = await db().select().from(p).where(eq(p.number, cleanReference(number))).limit(1);
+  if (!row?.accreditedUntil || !['accredited', 'suspended'].includes(row.stage)) return null;
+  const status: PublicStatus = row.stage === 'suspended' ? 'suspended' : currentStatus('active', row.accreditedUntil);
+  const all = await db().select({ reference: r.reference, title: r.title, status: r.status, expiresOn: r.expiresOn }).from(r).where(eq(r.providerId, row.id)).orderBy(asc(r.title));
+  return { number: row.number!, name: row.name, status, paused: !row.active, from: row.accreditedOn, until: row.accreditedUntil, courses: all.filter((c) => currentStatus(c.status, c.expiresOn) === 'active') };
+}
+
 export async function listProviders() {
   const d = db();
   const rows = await d.select().from(p)
