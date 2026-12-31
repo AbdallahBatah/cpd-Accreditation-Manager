@@ -1,5 +1,6 @@
 'use client';
 
+import { Picker } from './Picker';
 import Link from 'next/link';
 import { useState } from 'react';
 import type { Service } from '@/content/services';
@@ -17,9 +18,7 @@ export function Checklist({ lang, services, initial }: { lang: Lang; services: S
       <div>
         <div className="field no-print">
           <label htmlFor="cat">{ar ? 'فئة الاعتماد' : 'Accreditation category'}</label>
-          <select id="cat" value={s.slug} onChange={(e) => setSlug(e.target.value)}>
-            {services.map((v) => <option key={v.slug} value={v.slug}>{v.name[lang]}</option>)}
-          </select>
+          <Picker id="cat" value={s.slug} onChange={(e) => setSlug(e.target.value)} options={services.map((x) => [x.slug, x.name[lang]])} />
         </div>
         <p>{ar
           ? 'القائمة للمساعدة في التحضير فقط. لا تعطي نتيجة ولا تتنبأ بالقرار، واختياراتك لا تُرسل إلينا.'

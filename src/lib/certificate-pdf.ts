@@ -9,14 +9,14 @@ import { site } from './site';
 const root = process.cwd();
 // The site's own typeface (IBM Plex Sans and Plex Sans Arabic, SIL Open Font License) in the format the PDF library needs.
 const face = (set: string, weight: number) => join(root, 'assets/fonts', `${set}-${weight}.ttf`);
-const NAVY = '#1a205f', RED = '#b30f16', MUTED = '#565b78';
+export const NAVY = '#1a205f', RED = '#b30f16', MUTED = '#565b78';
 let seal: Promise<Buffer> | undefined;
-const sealPng = () => (seal ??= sharp(join(root, 'public/brand/seal.webp')).resize(480).png().toBuffer().catch((e) => { seal = undefined; throw e; }));
+export const sealPng = () => (seal ??= sharp(join(root, 'public/brand/seal.webp')).resize(480).png().toBuffer().catch((e) => { seal = undefined; throw e; }));
 
-type Doc = InstanceType<typeof PDFDocument>;
+export type Doc = InstanceType<typeof PDFDocument>;
 type Weight = 400 | 600 | 700;
-const isArabic = (c: string) => /[\p{Script=Arabic}،]/u.test(c);
-const mirror: Record<string, string> = { '(': ')', ')': '(' };
+const isArabic = (c: string) => /[\p{Script=Arabic}،؛؟]/u.test(c);
+const mirror: Record<string, string> = { '(': ')', ')': '(', '«': '»', '»': '«' };
 
 /** Puts mixed Arabic and Latin writing into the order it is seen in, left to right. */
 export function visual(text: string) {
@@ -39,7 +39,7 @@ export function visual(text: string) {
   chars.forEach((c, i) => { const r = runs.at(-1); if (r && r.kind === kinds[i]) r.text += c; else runs.push({ kind: kinds[i], text: c }); });
   if (base === 'A') runs.reverse();
   // Inside an Arabic stretch the words run right to left; the typeface joins the letters of each word.
-  return runs.flatMap((r) => (r.kind === 'L' ? [r.text] : (r.text.match(/[\p{Script=Arabic}\p{M}،]+|[^\p{Script=Arabic}\p{M}،]/gu) ?? []).reverse().map((t) => mirror[t] ?? t)));
+  return runs.flatMap((r) => (r.kind === 'L' ? [r.text] : (r.text.match(/[\p{Script=Arabic}\p{M}،؛؟]+|[^\p{Script=Arabic}\p{M}،؛؟]/gu) ?? []).reverse().map((t) => mirror[t] ?? t)));
 }
 
 function pieces(doc: Doc, text: string, weight: Weight, size: number) {
@@ -59,7 +59,7 @@ function pieces(doc: Doc, text: string, weight: Weight, size: number) {
 const width = (doc: Doc, text: string, weight: Weight, size: number) => pieces(doc, text, weight, size).reduce((n, p) => n + p.width, 0);
 
 /** Writes on one line, or on a few when `lines` allows, and makes the letters smaller until they fit. Returns the y below. */
-function write(doc: Doc, text: string, x: number, y: number, o: { size: number; weight?: Weight; color?: string; max: number; lines?: number; right?: boolean }) {
+export function write(doc: Doc, text: string, x: number, y: number, o: { size: number; weight?: Weight; color?: string; max: number; lines?: number; right?: boolean }) {
   const weight = o.weight ?? 400; let size = o.size; let rows: string[];
   for (;;) {
     rows = [''];
@@ -77,42 +77,63 @@ function write(doc: Doc, text: string, x: number, y: number, o: { size: number; 
   }
   return y;
 }
-const day = (v: string) => new Intl.DateTimeFormat('en-GB', { dateStyle: 'long', timeZone: 'UTC' }).format(new Date(`${v}T00:00:00Z`));
+export const addFaces = (doc: Doc) => { for (const set of ['latin', 'latin-ext', 'vietnamese', 'arabic']) for (const w of [400, 600, 700]) doc.registerFont(`${set}-${w}`, face(set, w)); };
+/** A QR code drawn as shapes, so it stays sharp at any print size. */
+export function drawCode(doc: Doc, address: string, x: number, y: number, side: number) {
+  const code = QRCode.create(address, { errorCorrectionLevel: 'M' }).modules; const cell = side / code.size;
+  doc.fillColor('#000');
+  for (let r = 0; r < code.size; r++) for (let k = 0; k < code.size; k++) if (code.get(r, k)) doc.rect(x + k * cell, y + r * cell, cell + 0.05, cell + 0.05);
+  doc.fill();
+}
+export const day = (v: string) => new Intl.DateTimeFormat('en-GB', { dateStyle: 'long', timeZone: 'UTC' }).format(new Date(`${v}T00:00:00Z`));
 
 /** One page for each certificate. */
-export async function certificatePdf(list: Certificate[], logo?: Buffer | null) {
+export async function certificatePdf(list: Certificate[], logo?: Buffer | null, signatures = new Map<string, Buffer>(), sample = false) {
   const doc = new PDFDocument({ size: 'A4', layout: 'landscape', margin: 0, autoFirstPage: false, info: { Title: list.length === 1 ? `Certificate ${list[0].number}` : 'Certificates', Author: site.legalName } });
   const chunks: Buffer[] = []; doc.on('data', (c: Buffer) => chunks.push(c));
   const finished = new Promise<Buffer>((ok, bad) => { doc.on('end', () => ok(Buffer.concat(chunks))); doc.on('error', bad); });
-  for (const set of ['latin', 'latin-ext', 'vietnamese', 'arabic']) for (const w of [400, 600, 700]) doc.registerFont(`${set}-${w}`, face(set, w));
+  addFaces(doc);
   // Opened once, so each picture is stored once however many pages use it.
   const open = (b: Buffer) => (doc as unknown as { openImage(b: Buffer): Buffer }).openImage(b);
   const mark = open(await sealPng()); const theirs = logo ? open(logo) : null;
+  const signed = new Map([...signatures].map(([id, b]) => [id, open(b)]));
   const L = 74, R = 768, host = new URL(site.url).host;
   for (const c of list) {
     doc.addPage();
     doc.lineWidth(2.2).strokeColor(NAVY).rect(28, 28, 786, 539).stroke();
     doc.lineWidth(0.6).strokeColor(RED).rect(34, 34, 774, 527).stroke();
-    doc.image(mark, L, 58, { width: 92 });
-    if (theirs) doc.image(theirs, R - 150, 62, { fit: [150, 78], align: 'right', valign: 'center' });
-    write(doc, 'Certificate of completion', L, 168, { size: 34, weight: 700, max: 600 });
-    write(doc, 'This certifies that', L, 226, { size: 13, color: MUTED, max: 400 });
-    write(doc, c.learner, L, 243, { size: 29, weight: 700, color: RED, max: R - L });
-    doc.lineWidth(0.8).strokeColor(NAVY).moveTo(L, 295).lineTo(R, 295).stroke();
-    write(doc, 'completed the accredited CPD activity', L, 306, { size: 13, color: MUTED, max: 400 });
-    const y = write(doc, c.title, L, 326, { size: 20, weight: 600, max: R - L, lines: 2 });
-    write(doc, `delivered by ${c.provider}`, L, y + 3, { size: 13, max: R - L });
+    const x = c.extras ?? {}; const more = !!c.extras;
+    // With additions everything moves up a little to make room.
+    const s = more ? { mark: 72, top: 50, head: [126, 28], intro: 166, name: [180, 26], line: 224, did: 231, title: [247, 18], facts: 384, foot: 499 } as const
+      : { mark: 92, top: 58, head: [168, 34], intro: 226, name: [243, 29], line: 295, did: 306, title: [326, 20], facts: 420, foot: 478 } as const;
+    doc.image(mark, L, s.top, { width: s.mark });
+    if (theirs) doc.image(theirs, R - 150, s.top + 4, { fit: [150, more ? 66 : 78], align: 'right', valign: 'center' });
+    write(doc, 'Certificate of completion', L, s.head[0], { size: s.head[1], weight: 700, max: 600 });
+    write(doc, 'This certifies that', L, s.intro, { size: more ? 12 : 13, color: MUTED, max: 400 });
+    write(doc, c.learner, L, s.name[0], { size: s.name[1], weight: 700, color: RED, max: R - L });
+    doc.lineWidth(0.8).strokeColor(NAVY).moveTo(L, s.line).lineTo(R, s.line).stroke();
+    write(doc, 'completed the accredited CPD activity', L, s.did, { size: more ? 12 : 13, color: MUTED, max: 400 });
+    let y = write(doc, c.title, L, s.title[0], { size: s.title[1], weight: 600, max: R - L, lines: 2 });
+    y = write(doc, `delivered by ${c.provider}${x.partner ? `, jointly with ${x.partner}` : ''}`, L, y + (more ? 1 : 3), { size: more ? 12 : 13, max: R - L });
+    if (x.trainers) y = write(doc, `${x.trainers.length > 1 ? 'Trainers' : 'Trainer'}: ${x.trainers.join(', ')}`, L, y + 2, { size: 11, max: R - L, lines: 2 });
+    if (x.statement) write(doc, x.statement, L, y + 3, { size: 11, max: R - L, lines: 2 });
     const facts: [string, string][] = [...(c.hours ? [['CPD hours', String(Number(c.hours))] as [string, string]] : []), ['Completed on', day(c.completedOn)], ['Issued on', day(c.issuedOn)], ['Accreditation reference', c.reference]];
     let at = L; const share = (k: string) => (k === 'CPD hours' ? 0.6 : k.startsWith('Acc') ? 1.55 : 1); const unit = (R - L - 125) / facts.reduce((n, [k]) => n + share(k), 0);
-    for (const [k, v] of facts) { const max = unit * share(k) - 12; write(doc, k, at, 420, { size: 9.5, color: MUTED, max }); write(doc, v, at, 434, { size: 12, weight: 600, max }); at += max + 12; }
-    write(doc, `Certificate ${c.number}`, L, 478, { size: 11, weight: 600, max: 500 });
-    write(doc, `Check it by scanning the code, or at ${host}/en/verify.`, L, 494, { size: 9.5, color: MUTED, max: 540 });
-    write(doc, `${site.legalName} is an independent private accreditation body, registered company ${site.companyNumber}. This certificate is not an academic or regulated qualification, or a licence to practise.`, L, 512, { size: 8.5, color: MUTED, max: 540, lines: 2 });
-    // Drawn as shapes, so it stays sharp at any print size.
-    const code = QRCode.create(`${site.url}/en/verify/${c.number}`, { errorCorrectionLevel: 'M' }).modules; const side = 100, cell = side / code.size;
-    doc.fillColor('#000');
-    for (let r = 0; r < code.size; r++) for (let k = 0; k < code.size; k++) if (code.get(r, k)) doc.rect(R - side + k * cell, 440 + r * cell, cell + 0.05, cell + 0.05);
-    doc.fill();
+    for (const [k, v] of facts) { const max = unit * share(k) - 12; write(doc, k, at, s.facts, { size: more ? 8.5 : 9.5, color: MUTED, max }); write(doc, v, at, s.facts + (more ? 11 : 14), { size: more ? 11 : 12, weight: 600, max }); at += max + 12; }
+    if (x.details) x.details.forEach(([k, v], i) => { const each = (R - L - 125) / 3; write(doc, k, L + i * each, s.facts + 29, { size: 8.5, color: MUTED, max: each - 12 }); write(doc, v, L + i * each, s.facts + 40, { size: 10, weight: 600, max: each - 12 }); });
+    // Names and pen strokes stand on one line, clear of the code on the right.
+    if (x.signers) x.signers.forEach((g, i) => {
+      const each = (R - L - 125) / 3, left = L + i * each, rule = s.facts + 86; const pen = signed.get(g.id);
+      if (pen) doc.image(pen, left, rule - 29, { fit: [each - 40, 28], valign: 'bottom' });
+      doc.lineWidth(0.5).strokeColor(MUTED).moveTo(left, rule).lineTo(left + each - 20, rule).stroke();
+      write(doc, g.name, left, rule + 2, { size: 8.5, weight: 600, max: each - 20 });
+      if (g.role) write(doc, g.role, left, rule + 13, { size: 8, color: MUTED, max: each - 20 });
+    });
+    write(doc, sample ? 'Sample only. Not a certificate.' : `Certificate ${c.number}`, L, s.foot, { size: 11, weight: 600, max: 500 });
+    if (!sample) write(doc, `Check it by scanning the code, or at ${host}/en/verify.`, L, s.foot + (more ? 14 : 16), { size: more ? 8.5 : 9.5, color: MUTED, max: 540 });
+    write(doc, `${site.legalName} is an independent private accreditation body, registered company ${site.companyNumber}. This certificate is not an academic or regulated qualification, or a licence to practise.${more ? ' Trainers, signatures and additional wording were supplied by the provider.' : ''}`, L, s.foot + (more ? 26 : 34), { size: more ? 8 : 8.5, color: MUTED, max: 540, lines: 2 });
+    if (sample) { doc.save().rotate(-24, { origin: [421, 300] }).opacity(0.13); write(doc, 'SAMPLE', 190, 210, { size: 130, weight: 700, color: NAVY, max: 600 }); doc.restore(); continue; }
+    drawCode(doc, `${site.url}/en/verify/${c.number}`, R - 100, 440, 100);
   }
   doc.end();
   return finished;

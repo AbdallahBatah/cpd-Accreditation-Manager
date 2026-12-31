@@ -2,12 +2,15 @@
 
 import { useState } from 'react';
 import { words, type FormState } from '@/lib/form';
+import type { CertificateExtras } from '@/db/schema';
 import type { Lang } from '@/lib/i18n';
-import { ActionForm, AreaField, Field, FieldError, SelectField } from './ActionForm';
+import { ActionForm, AreaField, Field, FieldError, SelectField, Tick } from './ActionForm';
 
-export type Choice = { id: string; label: string; hours: string | null };
-export function IssueForm({ lang, action, courses, chosen, day, formKey }: { lang: Lang; action: (s: FormState, d: FormData) => Promise<FormState>; courses: Choice[]; chosen?: string; day: string; formKey: string }) {
+export type Choice = { id: string; label: string; hours: string | null; providerId: string };
+type Pen = { id: string; providerId: string; name: string; role: string | null };
+export function IssueForm({ lang, action, courses, chosen, day, formKey, pens, last, signaturesAt }: { signaturesAt: string; pens: Pen[]; last?: CertificateExtras | null; lang: Lang; action: (s: FormState, d: FormData) => Promise<FormState>; courses: Choice[]; chosen?: string; day: string; formKey: string }) {
   const say = words(lang); const [id, setId] = useState(courses.some((c) => c.id === chosen) ? chosen! : courses.length === 1 ? courses[0].id : ''); const course = courses.find((c) => c.id === id);
+  const mine = pens.filter((s) => s.providerId === course?.providerId); const optional = say('(optional)', '(اختياري)');
   return (
     <ActionForm lang={lang} action={action} submit={say('Issue certificates', 'إصدار الشهادات')} busy={say('Issuing', 'جارٍ الإصدار')}>
       <input type="hidden" name="key" value={formKey} />
@@ -20,6 +23,20 @@ export function IssueForm({ lang, action, courses, chosen, day, formKey }: { lan
       <div className="field"><label htmlFor="file">{say('Or upload a list', 'أو ارفع قائمة')}</label>
         <span className="hint" id="file-h">{say('Excel (.xlsx) or CSV with a column called name, and a column called hours if they differ. ', 'ملف Excel (بامتداد xlsx) أو CSV فيه عمود «الاسم»، وعمود «الساعات» إذا كانت مختلفة. ')}<a href="/certificate-names.csv" download>{say('Download an empty list', 'تنزيل قائمة فارغة')}</a></span>
         <input id="file" name="file" type="file" accept=".xlsx,.xlsm,.csv" aria-describedby="file-h" /><FieldError name="file" /></div>
+      <details className="extras" open={!!last}>
+        <summary>{say('Add to the certificate (optional)', 'إضافات على الشهادة (اختياري)')}</summary>
+        <p className="muted">{last ? say('Filled in from your last certificates, except the trainers. Change or clear anything.', 'عبأناها من آخر شهاداتك، ما عدا المدربين. غيّر ما تريد أو احذفه.') : say('Fill in only what you want to appear. The same additions go on every certificate in this list.', 'املأ ما تريد ظهوره فقط. تظهر الإضافات نفسها على كل شهادات هذه القائمة.')}</p>
+        <AreaField name="trainers" label={say('Trainers', 'المدربون')} rows={3} hint={say('One name on each line, up to 6.', 'كل اسم في سطر، حتى 6 أسماء.')} />
+        <fieldset className="field"><legend>{say('Signatures', 'التواقيع')}</legend>
+          {mine.length ? <><span className="hint">{say('Choose up to 3.', 'اختر حتى 3.')}</span>{mine.map((s) => <Tick key={s.id} name="signers" value={s.id} defaultChecked={last?.signers?.some((x) => x.id === s.id)}><bdi>{s.name}</bdi>{s.role && <span className="muted"> <bdi>{s.role}</bdi></span>}</Tick>)}</>
+            : <p>{course ? <>{say('No signatures saved yet. ', 'لا توجد تواقيع محفوظة بعد. ')}<a href={signaturesAt.replace('{id}', course.providerId)} target="_blank">{say('Add one, then refresh this page', 'أضف توقيعاً، ثم حدّث هذه الصفحة')}</a></> : say('Choose a course first.', 'اختر الدورة أولاً.')}</p>}
+          <FieldError name="signers" /></fieldset>
+        <Field name="partner" label={say('Joint certificate with', 'شهادة مشتركة مع')} optional={optional} hint={say('Another organisation that ran the training with you.', 'جهة أخرى قدّمت التدريب معك.')} defaultValue={last?.partner} maxLength={120} dir="auto" autoComplete="off" />
+        <AreaField name="statement" label={say('A sentence of your own', 'جملة من عندك')} optional={optional} rows={2} maxLength={240} defaultValue={last?.statement} />
+        <fieldset className="field"><legend>{say('Other information', 'معلومات أخرى')}</legend><span className="hint">{say('Up to three. For example: Place, Amman.', 'حتى ثلاث معلومات. مثلاً: المكان، عمّان.')}</span>
+          {[1, 2, 3].map((n) => <div className="pair" key={n}><Field name={`label${n}`} label={say(`Heading ${n}`, `العنوان ${n}`)} defaultValue={last?.details?.[n - 1]?.[0]} maxLength={30} dir="auto" autoComplete="off" /><Field name={`value${n}`} label={say(`Information ${n}`, `المعلومة ${n}`)} defaultValue={last?.details?.[n - 1]?.[1]} maxLength={45} dir="auto" autoComplete="off" /></div>)}</fieldset>
+      </details>
+      <p><button type="submit" className="btn line" formAction={`/api/certificates/preview?lang=${lang}`} formMethod="post" formEncType="multipart/form-data" formTarget="_blank" data-direct>{say('Preview the certificate', 'معاينة الشهادة')}</button></p>
     </ActionForm>
   );
 }

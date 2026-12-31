@@ -2,7 +2,7 @@ import 'server-only';
 import { randomBytes } from 'node:crypto';
 import { and, eq, inArray } from 'drizzle-orm';
 import { db } from '@/db';
-import { accreditationRecords, certificateBatches, certificates, providers } from '@/db/schema';
+import { accreditationRecords, type CertificateExtras, certificateBatches, certificates, providers } from '@/db/schema';
 import { audit } from './audit';
 import type { T } from './i18n';
 import { issueBlock, today, type Provider } from './providers';
@@ -47,7 +47,7 @@ export const fromText = (v: string): Entry[] => fromRows(v.split(/\r?\n/).slice(
   return m ? [m[1], m[2]] : [l];
 }));
 
-export type IssueRequest = { key: string; actorId: string; staff: boolean; providerId: string; recordId: string; completedOn: string; hours: string; entries: Entry[] };
+export type IssueRequest = { key: string; actorId: string; staff: boolean; providerId: string; recordId: string; completedOn: string; hours: string; entries: Entry[]; extras: CertificateExtras | null };
 export type IssueProblem = { field?: 'recordId' | 'completedOn' | 'hours' | 'names'; text: T };
 const no = (en: string, ar: string, field?: IssueProblem['field']) => ({ problem: { field, text: { en, ar } } });
 
@@ -85,12 +85,12 @@ export async function issue(q: IssueRequest): Promise<{ batchId: string; issued:
       if (own !== null && !usable(own)) return no(`Check the hours for ${e.name}. The most allowed is ${most}.`, `راجع ساعات ${e.name}. الحد الأقصى ${most}.`, 'names');
       if (have.has(sameName(e.name))) { skipped++; continue; }
       have.add(sameName(e.name));
-      rows.push({ number: newCertificateNumber(), batchId: q.key, providerId: p.id, recordId: r.id, learner: e.name, hours: own === null ? null : String(own), title: r.title, provider: p.name, reference: r.reference, completedOn: q.completedOn, issuedOn: today(), paid: p.billing === 'free' });
+      rows.push({ number: newCertificateNumber(), batchId: q.key, providerId: p.id, recordId: r.id, learner: e.name, hours: own === null ? null : String(own), title: r.title, provider: p.name, reference: r.reference, completedOn: q.completedOn, issuedOn: today(), paid: p.billing === 'free', extras: q.extras });
     }
     if (!rows.length) return no('Everyone on this list already has a certificate for this course and date.', 'كل من في القائمة لديه شهادة لهذه الدورة وهذا التاريخ.', 'names');
     await tx.insert(certificateBatches).values({ id: q.key, providerId: p.id, recordId: r.id, issuedBy: q.actorId, skipped });
     for (let i = 0; i < rows.length; i += 200) await tx.insert(certificates).values(rows.slice(i, i + 200));
-    await audit({ actorId: q.actorId, action: 'certificate.issued', subjectId: q.key, detail: { provider: p.name, course: r.reference, count: rows.length } }, tx);
+    await audit({ actorId: q.actorId, action: 'certificate.issued', subjectId: q.key, detail: { provider: p.name, course: r.reference, count: rows.length, ...(q.extras && { added: Object.keys(q.extras) }) } }, tx);
     return { batchId: q.key, issued: rows.length, skipped };
   });
 }

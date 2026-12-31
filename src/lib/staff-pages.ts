@@ -18,6 +18,10 @@ export const staffMenu: { title: T; pages: StaffPage[] }[] = [
     { href: '/certificates', icon: 'certificates', label: x('Certificates', 'الشهادات'), text: x('Issue, find, correct and revoke', 'إصدار وبحث وتصحيح وإلغاء'), roles: 'full' },
     { href: '/library', icon: 'library', label: x('Library', 'المكتبة'), text: x('Documents for accredited providers', 'ملفات للمزوّدين المعتمدين'), roles: 'full' },
   ] },
+  { title: x('Money', 'المالية'), pages: [
+    { href: '/finance', icon: 'finance', label: x('Money received', 'التحصيل'), text: x('What each company paid and still owes', 'ما دفعته كل شركة وما بقي عليها'), roles: ['finance'] },
+    { href: '/invoices', icon: 'invoices', label: x('Invoices', 'الفواتير'), text: x('Proforma and final invoices', 'الفواتير المبدئية والنهائية'), roles: ['finance'] },
+  ] },
   { title: x('Website', 'الموقع'), pages: [
     { href: '/content', icon: 'content', label: x('Website content', 'محتوى الموقع'), text: x('Wording, pages and questions', 'النصوص والصفحات والأسئلة'), roles: ['administration', 'system'] },
     { href: '/settings', icon: 'settings', label: x('Settings', 'الإعدادات'), text: x('Contact details and who can open accounts', 'بيانات التواصل وفتح الحسابات'), roles: ['administration', 'system'] },

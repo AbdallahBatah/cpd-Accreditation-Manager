@@ -1,7 +1,7 @@
 import 'server-only';
-import { and, eq, isNull } from 'drizzle-orm';
+import { and, eq, inArray, isNull } from 'drizzle-orm';
 import { db } from '@/db';
-import { memberships, providerFileData, providerFiles, providers, staffMembers } from '@/db/schema';
+import { memberships, providerFileData, providerFiles, providers, providerSignatures, staffMembers } from '@/db/schema';
 import { current } from './access';
 import { certificatePdf } from './certificate-pdf';
 import type { Certificate } from './certificates';
@@ -27,9 +27,11 @@ export const sameSite = (req: Request) => {
   return !!origin && URL.canParse(origin) && new URL(origin).host === host;
 };
 
-export async function pdfResponse(list: Certificate[], file: string) {
+export async function pdfResponse(list: Certificate[], file: string, sample = false) {
   const [logo] = await db().select({ data: providerFileData.data }).from(providerFiles).innerJoin(providerFileData, eq(providerFileData.fileId, providerFiles.id))
     .where(and(eq(providerFiles.kind, 'logo'), eq(providerFiles.providerId, list[0].providerId), eq(providerFiles.approved, true))).limit(1);
-  const pdf = await certificatePdf(list, logo?.data);
-  return new Response(new Uint8Array(pdf), { headers: { 'content-type': 'application/pdf', 'content-length': String(pdf.length), 'content-disposition': `attachment; filename="${file}.pdf"`, 'cache-control': 'private, no-store', 'x-content-type-options': 'nosniff' } });
+  const ids = [...new Set(list.flatMap((c) => c.extras?.signers?.map((s) => s.id) ?? []))];
+  const drawn = ids.length ? await db().select({ id: providerSignatures.id, data: providerSignatures.data }).from(providerSignatures).where(and(inArray(providerSignatures.id, ids), eq(providerSignatures.providerId, list[0].providerId))) : [];
+  const pdf = await certificatePdf(list, logo?.data, new Map(drawn.flatMap((s) => (s.data ? [[s.id, s.data]] : []))), sample);
+  return new Response(new Uint8Array(pdf), { headers: { 'content-type': 'application/pdf', 'content-length': String(pdf.length), 'content-disposition': `${sample ? 'inline' : 'attachment'}; filename="${file}.pdf"`, 'cache-control': 'private, no-store', 'x-content-type-options': 'nosniff' } });
 }

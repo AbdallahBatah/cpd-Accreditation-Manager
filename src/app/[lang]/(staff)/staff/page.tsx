@@ -1,13 +1,14 @@
-import { and, count, desc, eq, gte, inArray, lte } from 'drizzle-orm';
+import { and, count, desc, eq, gte, inArray, isNull, lt, lte, sql } from 'drizzle-orm';
 import Link from 'next/link';
 import { takeFullAccess } from '@/actions/staff';
 import { ActionForm } from '@/components/ActionForm';
 import { StaffIcon } from '@/components/StaffIcon';
 import { db } from '@/db';
-import { accreditationRecords, applications, auditEvents, certificates, enquiries, organisations, providerFiles, providers, siteTexts, staffMembers, users } from '@/db/schema';
+import { accreditationRecords, applications, auditEvents, certificates, enquiries, invoices, organisations, providerFiles, providers, siteTexts, staffMembers, users } from '@/db/schema';
 import { requireStaff } from '@/lib/access';
 import { eventName } from '@/lib/event-names';
 import { words } from '@/lib/form';
+import { paidOf } from '@/lib/money';
 import { one, read, type PageParams } from '@/lib/page';
 import { addDays, RENEW_DAYS } from '@/lib/providers';
 import { isFull, roleNames, salesKinds } from '@/lib/roles';
@@ -37,6 +38,7 @@ export default async function Page({ params, searchParams }: PageParams) {
     n(d.select({ n: count() }).from(providers).where(and(gte(providers.accreditedUntil, today), lte(providers.accreditedUntil, addDays(today, RENEW_DAYS))))),
     n(d.select({ n: count() }).from(certificates)),
   ]) : [[], 0, 0, 0, 0];
+  const overdue = has('finance') ? await n(d.select({ n: count() }).from(invoices).where(and(eq(invoices.kind, 'final'), isNull(invoices.cancelledAt), lt(invoices.dueOn, today), sql`${paidOf} < ${invoices.total}`))) : 0;
   const [logoAt] = logos ? await d.select({ p: providerFiles.providerId }).from(providerFiles).where(and(eq(providerFiles.kind, 'logo'), eq(providerFiles.approved, false))).orderBy(providerFiles.createdAt).limit(1) : [];
   const stage = (s: string) => stages.find((x) => x.s === s)?.n ?? 0;
   const inState = (s: string) => states.find((x) => x.s === s)?.n ?? 0;
@@ -44,8 +46,9 @@ export default async function Page({ params, searchParams }: PageParams) {
     has('sales', 'administration') && { href: '/enquiries', n: newMail, text: say('New enquiries', 'استفسارات جديدة') },
     has('sales', 'finance') && { href: '/applications?status=awaiting_quote', n: inState('awaiting_quote'), text: say('Waiting for a quotation', 'بانتظار عرض السعر') },
     has('administration') && { href: '/applications?status=submitted', n: inState('submitted'), text: say('Applications to check', 'طلبات تحتاج إلى فحص') },
+    has('finance') && { href: '/invoices?state=overdue', n: overdue, text: say('Overdue invoices', 'فواتير متأخرة') },
     full && { href: '/providers?payment=due&active=yes', n: due, text: say('Providers who have not paid', 'مزوّدون لم يدفعوا') },
-    full && { href: '/providers?ends=soon', n: ending, text: say('Accreditations ending within 60 days', 'اعتمادات تنتهي خلال 60 يوماً') },
+    full && { href: '/providers?ends=soon', n: ending, text: say('Accreditations ending within 90 days', 'اعتمادات تنتهي خلال 90 يوماً') },
     logos > 0 && { href: `/providers/${logoAt?.p}#files`, n: logos, text: say('Logos to approve', 'شعارات بانتظار الموافقة') },
   ].filter((x) => !!x);
   const facts: Record<string, string> = {

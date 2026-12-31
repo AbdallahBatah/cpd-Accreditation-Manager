@@ -45,7 +45,7 @@ export default async function Page({ params, searchParams }: PageParams) {
         { name: 'stage', label: say('Stage', 'المرحلة'), value: stage ?? '', options: providerStage.enumValues.map((v) => [v, stageText[v][lang]]) },
         { name: 'active', label: say('Account', 'الحساب'), value: f.active, options: [['yes', say('Active', 'نشط')], ['no', say('Not active', 'غير نشط')]] },
         { name: 'payment', label: say('Payment', 'الدفع'), value: payment ?? '', options: providerPayment.enumValues.map((v) => [v, paymentText[v][lang]]) },
-        { name: 'ends', label: say('Accreditation', 'الاعتماد'), value: f.ends, options: [['soon', say('Ends within 60 days', 'ينتهي خلال 60 يوماً')], ['past', say('Has ended', 'انتهى')]] },
+        { name: 'ends', label: say('Accreditation', 'الاعتماد'), value: f.ends, options: [['soon', say('Ends within 90 days', 'ينتهي خلال 90 يوماً')], ['past', say('Has ended', 'انتهى')]] },
         { name: 'country', label: say('Country', 'البلد'), value: f.country, options: places.map(({ c }): [string, string] => [c, isCountry(c) ? countryName(c, lang) : c]).sort((a, b) => a[1].localeCompare(b[1], lang)) },
       ]} />
       <p className="muted" role="status">{say(`Providers found: ${all.n}`, `عدد المزوّدين: ${all.n}`)}</p>

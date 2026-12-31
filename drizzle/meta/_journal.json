@@ -36,6 +36,20 @@
       "when": 1798730698711,
       "tag": "0004_providers_certificates",
       "breakpoints": true
+    },
+    {
+      "idx": 5,
+      "version": "7",
+      "when": 1798734274236,
+      "tag": "0005_certificate_extras",
+      "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "7",
+      "when": 1798734831619,
+      "tag": "0006_money",
+      "breakpoints": true
     }
   ]
 }

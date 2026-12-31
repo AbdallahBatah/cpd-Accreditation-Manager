@@ -1,5 +1,6 @@
 'use client';
 
+import { Picker } from './Picker';
 import Link from 'next/link';
 import { useRef, useState, type FormEvent } from 'react';
 import type { Service } from '@/content/services';
@@ -93,7 +94,7 @@ export function ContactForm({ lang, services, initialKind, initialService }: { l
   return (
     <form onSubmit={submit} noValidate>
       <div className="field"><label htmlFor="kind">{say('What would you like to do?', 'ماذا تريد أن تفعل؟')}</label>
-        <select id="kind" value={kind} onChange={(e) => setKind(e.target.value)}>{kinds.map(([k, en, arabic]) => <option key={k} value={k}>{say(en, arabic)}</option>)}</select></div>
+        <Picker id="kind" value={kind} onChange={(e) => setKind(e.target.value)} options={kinds.map(([k, en, arabic]) => [k, say(en, arabic)])} /></div>
       <div className="pair">
         {field('name', say('Your name', 'الاسم'), { required: true, autoComplete: 'name', maxLength: 120 })}
         {field('email', say('Email', 'البريد الإلكتروني'), { required: true, type: 'email', autoComplete: 'email', maxLength: 200, dir: 'ltr' })}

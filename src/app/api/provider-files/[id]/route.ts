@@ -10,7 +10,7 @@ export async function GET(_: Request, { params }: { params: Promise<{ id: string
   const [f] = isId(id) ? await db().select().from(providerFiles).where(eq(providerFiles.id, id)) : [];
   const who = f && await providerAccess(f.providerId);
   // The library is for accredited providers.
-  if (!f || !who || (!who.staff && !f.providerId && (who.provider.stage !== 'accredited' || !who.provider.active))) return plain(404, 'Not found');
+  if (!f || !who || (!who.staff && !f.shared) || (!who.staff && !f.providerId && (who.provider.stage !== 'accredited' || !who.provider.active))) return plain(404, 'Not found');
   const [body] = await db().select().from(providerFileData).where(eq(providerFileData.fileId, id));
   if (!body) return plain(404, 'Not found');
   return new Response(new Uint8Array(body.data), { headers: {

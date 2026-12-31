@@ -8,6 +8,7 @@ import { db } from '@/db';
 import { accreditationRecords, certificateBatches, certificates } from '@/db/schema';
 import { requireClient, requireFull } from '@/lib/access';
 import { audit } from '@/lib/audit';
+import { readExtras } from '@/lib/certificate-extras';
 import { fromFile, fromText, issue, newCertificateNumber, printable, tidyName, type Entry } from '@/lib/certificates';
 import { field, words, type FormState } from '@/lib/form';
 import { asLang, type Lang } from '@/lib/i18n';
@@ -28,7 +29,9 @@ async function readNames(lang: Lang, d: FormData): Promise<Entry[] | FormState> 
 async function run(lang: Lang, d: FormData, who: { actorId: string; staff: boolean; providerId: string }, back: string): Promise<FormState> {
   const entries = await readNames(lang, d);
   if (!Array.isArray(entries)) return entries;
-  const r = await issue({ ...who, key: field(d, 'key', 36), recordId: isId(field(d, 'recordId')) ? field(d, 'recordId') : randomUUID(), completedOn: field(d, 'completedOn', 10), hours: field(d, 'hours', 10), entries });
+  const extras = await readExtras(d, who.providerId);
+  if (extras && 'errors' in extras) return { errors: Object.fromEntries(Object.entries(extras.errors).map(([k, v]) => [k, v[lang]])) };
+  const r = await issue({ ...who, extras, key: field(d, 'key', 36), recordId: isId(field(d, 'recordId')) ? field(d, 'recordId') : randomUUID(), completedOn: field(d, 'completedOn', 10), hours: field(d, 'hours', 10), entries });
   if ('problem' in r) return r.problem.field ? { errors: { [r.problem.field]: r.problem.text[lang] } } : { message: r.problem.text[lang] };
   revalidatePath(`/${lang}`, 'layout');
   redirect(`${back}?batch=${r.batchId}`);

@@ -3,15 +3,17 @@ import Link from 'next/link';
 import { askToRenew } from '@/actions/renewal';
 import { ActionForm } from '@/components/ActionForm';
 import { StatusTag } from '@/components/ApplicationParts';
-import { ActiveTag, PaymentTag, StageTag } from '@/components/ProviderParts';
+import { Figures } from '@/components/Money';
+import { ActiveTag, CompanyHead, PaymentTag, StageTag } from '@/components/ProviderParts';
 import { day } from '@/components/RecordResult';
 import { Rows } from '@/components/ui';
 import { countryName } from '@/content/countries';
 import { db } from '@/db';
-import { applications, certificates } from '@/db/schema';
+import { applications, certificates, providerFiles } from '@/db/schema';
 import { requireClient } from '@/lib/access';
 import { statusText } from '@/lib/applications';
 import { words } from '@/lib/form';
+import { moneyOf } from '@/lib/money';
 import { read, type PageParams } from '@/lib/page';
 import { issueBlock, providerOf, renewFrom, today } from '@/lib/providers';
 
@@ -23,6 +25,8 @@ export default async function Page({ params }: PageParams) {
   const current = app && app.status !== 'cancelled' ? app : null;
   const p = await providerOf(o.id); const accredited = p?.stage === 'accredited'; const block = p && issueBlock(p); const until = p?.accreditedUntil ?? '';
   const [unpaid] = p ? await db().select({ n: count() }).from(certificates).where(and(eq(certificates.providerId, p.id), eq(certificates.paid, false))) : [{ n: 0 }];
+  const [logo] = p ? await db().select({ id: providerFiles.id }).from(providerFiles).where(and(eq(providerFiles.providerId, p.id), eq(providerFiles.kind, 'logo'), eq(providerFiles.approved, true))) : [];
+  const bills = p && ['owner', 'finance'].includes(membership.role) ? await moneyOf(p.id) : null;
   const daysLeft = until ? Math.round((Date.parse(until) - Date.parse(today())) / 86_400_000) : 0;
   // Before accreditation there is no fee on record, so "not paid" would be wrong.
   const billed = p && !['applied', 'rejected'].includes(p.stage);
@@ -36,7 +40,8 @@ export default async function Page({ params }: PageParams) {
   ] : [];
   return (
     <section className="band sheet"><div className="wrap">
-      <h1 className="acct-title">{say(`Welcome, ${user.name}`, `مرحباً ${user.name}`)}</h1>
+      {p ? <CompanyHead p={p} lang={lang} logo={logo?.id} title={say(`Welcome, ${user.name}`, `مرحباً ${user.name}`)} /> : <h1 className="acct-title">{say(`Welcome, ${user.name}`, `مرحباً ${user.name}`)}</h1>}
+      {bills && bills.balances.length > 0 && <div className="block"><div className="title-line"><h2>{say('Your payments', 'مدفوعاتك')}</h2><Link href={`/${lang}/account/billing`}>{say('Invoices and payments', 'الفواتير والدفعات')}</Link></div><Figures lang={lang} list={bills.balances} /></div>}
       <div className="split lean">
         <div className="stack">
           <h2 className="mid">{say('Accreditation and account', 'الاعتماد والحساب')}</h2>

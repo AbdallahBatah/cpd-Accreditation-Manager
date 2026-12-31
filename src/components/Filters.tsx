@@ -1,4 +1,5 @@
 import Link from 'next/link';
+import { Picker } from './Picker';
 import { words } from '@/lib/form';
 import type { Lang } from '@/lib/i18n';
 
@@ -10,7 +11,7 @@ export function Filters({ lang, path, items }: { lang: Lang; path: string; items
     <form className="filters" method="get" role="search">
       {items.map((i) => (
         <div className={`field${!i.options && !i.type ? ' wide' : ''}`} key={i.name}><label htmlFor={`f-${i.name}`}>{i.label}</label>
-          {i.options ? <select id={`f-${i.name}`} name={i.name} defaultValue={i.value}><option value="">{say('All', 'الكل')}</option>{i.options.map(([v, l]) => <option key={v} value={v}>{l}</option>)}</select>
+          {i.options ? <Picker key={i.value} id={`f-${i.name}`} name={i.name} defaultValue={i.value} empty={say('All', 'الكل')} options={i.options} />
             : <input id={`f-${i.name}`} name={i.name} type={i.type ?? 'search'} defaultValue={i.value} dir={i.type ? undefined : 'auto'} maxLength={80} />}</div>))}
       <div className="filter-actions"><button className="btn line">{say('Show', 'عرض')}</button>{some && <Link href={path}>{say('Clear filters', 'مسح الفلاتر')}</Link>}</div>
     </form>

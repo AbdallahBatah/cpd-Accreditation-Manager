@@ -3,6 +3,7 @@
 import { createContext, startTransition, useActionState, useContext, useEffect, useRef, useState, type InputHTMLAttributes, type ReactNode, type TextareaHTMLAttributes } from 'react';
 import type { FormState } from '@/lib/form';
 import type { Lang } from '@/lib/i18n';
+import { Picker } from './Picker';
 import { ShareLink } from './ShareLink';
 
 const Errors = createContext<Record<string, string>>({});
@@ -24,9 +25,11 @@ export function ActionForm({ action, submit, busy, children, className = 'btn', 
     <Errors.Provider value={state?.errors ?? {}}>
       <form ref={form} action={dispatch} noValidate className={compact ? 'compact' : undefined}
         onSubmit={(e) => {
+          const by = (e.nativeEvent as SubmitEvent).submitter;
+          // A button with an address of its own, such as a preview, sends the form there instead.
+          if (by?.hasAttribute('data-direct')) return;
           e.preventDefault();
           if (pending) return;
-          const by = (e.nativeEvent as SubmitEvent).submitter;
           const d = new FormData(e.currentTarget, by instanceof HTMLButtonElement ? by : undefined);
           startTransition(() => dispatch(d));
         }}>
@@ -130,10 +133,7 @@ export function SelectField({ name, id = name, label, options, empty, defaultVal
   return (
     <div className="field">
       <label htmlFor={id}>{label}</label>
-      <select id={id} name={name} defaultValue={defaultValue} autoComplete={autoComplete} aria-invalid={!!error} aria-describedby={error ? `${name}-e` : undefined}>
-        {empty && <option value="">{empty}</option>}
-        {options.map(([v, l]) => <option key={v} value={v}>{l}</option>)}
-      </select>
+      <Picker id={id} name={name} options={options} empty={empty || undefined} defaultValue={defaultValue} autoComplete={autoComplete} aria-invalid={!!error} aria-describedby={error ? `${name}-e` : undefined} />
       <FieldError name={name} />
     </div>
   );

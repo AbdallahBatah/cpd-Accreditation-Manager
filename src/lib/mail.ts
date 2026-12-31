@@ -82,6 +82,11 @@ const templates = {
     lines: [x('An account has been prepared for you. Use the button below to choose your password. The link works once and expires after 7 days. Having an account does not make you or your activities accredited.', 'جهّزنا لك حساباً. استخدم الزر أدناه لاختيار كلمة مرورك. يعمل الرابط مرة واحدة وتنتهي صلاحيته بعد 7 أيام. وجود الحساب لا يعني أنك أو أنشطتك حاصلون على الاعتماد.')],
     button: x('Open my account', 'افتح حسابي'),
   },
+  invoice: {
+    subject: x('You have a new invoice', 'لديك فاتورة جديدة'),
+    lines: [x('A new invoice is ready in your International CPD account. Sign in to open it. We never send new bank details by email, so contact us if a message asks you to pay somewhere else.', 'صدرت فاتورة جديدة في حسابك لدى International CPD. سجّل الدخول لفتحها. لا نرسل بيانات بنكية جديدة بالبريد أبداً، فتواصل معنا إذا طلبت منك رسالة الدفع إلى حساب آخر.')],
+    button: x('Open my invoices', 'افتح فواتيري'),
+  },
   appReady: {
     subject: x('Your application is ready to send', 'طلبك جاهز للإرسال'),
     lines: [x('The fee for your accreditation application is settled. Sign in, check that every part is complete, and send it. Payment does not mean that your activities are accredited.', 'سُوّيت رسوم طلب الاعتماد. سجّل الدخول وتأكد من اكتمال كل الأجزاء، ثم أرسل الطلب. سداد الرسوم لا يعني حصول أنشطتك على الاعتماد.')],

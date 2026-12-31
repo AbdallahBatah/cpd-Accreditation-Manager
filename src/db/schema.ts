@@ -7,6 +7,8 @@ export const enquiryKind = pgEnum('enquiry_kind', ['quotation', 'question', 'ren
 export const enquiryStatus = pgEnum('enquiry_status', ['new', 'in_progress', 'closed']);
 export const recordStatus = pgEnum('record_status', ['active', 'suspended', 'withdrawn', 'expired']);
 
+export type CertificateExtras = { trainers?: string[]; partner?: string; statement?: string; details?: [string, string][]; signers?: { id: string; name: string; role: string | null }[] };
+
 export const enquiries = pgTable(
   'enquiries',
   {
@@ -53,6 +55,8 @@ export const providers = pgTable('providers', {
   contactName: text('contact_name'),
   email: text('email'),
   phone: text('phone'),
+  address: text('address'),
+  registrationNumber: text('registration_number'),
   notes: text('notes'),
   createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
 });
@@ -105,11 +109,26 @@ export const certificates = pgTable('learner_certificates', {
   statusAt: timestamp('status_at', { withTimezone: true }),
   replacedBy: text('replaced_by'),
   paid: boolean('paid').notNull().default(true),
+  // What the provider chose to add, kept as it was on the day of issue.
+  extras: jsonb('extras').$type<CertificateExtras>(),
   createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
 }, (t) => [index('learner_certificates_provider_idx').on(t.providerId, t.createdAt), index('learner_certificates_record_idx').on(t.recordId), index('learner_certificates_batch_idx').on(t.batchId)]);
 
+// Signatures a provider can put on its certificates. One that is removed stays for the certificates that already show it.
+export const providerSignatures = pgTable('provider_signatures', {
+  id: uuid('id').primaryKey().defaultRandom(),
+  providerId: uuid('provider_id').notNull().references(() => providers.id),
+  name: text('name').notNull(),
+  role: text('role'),
+  // Without a picture the certificate has an empty line to sign by hand.
+  data: bytea('data'),
+  addedBy: text('added_by').notNull().references((): AnyPgColumn => users.id),
+  createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+  removedAt: timestamp('removed_at', { withTimezone: true }),
+}, (t) => [index('provider_signatures_provider_idx').on(t.providerId)]);
+
 // Logos, signed agreements and library documents.
-export const providerFileKind = pgEnum('provider_file_kind', ['logo', 'agreement', 'resource']);
+export const providerFileKind = pgEnum('provider_file_kind', ['logo', 'agreement', 'resource', 'file']);
 export const providerFiles = pgTable('provider_files', {
   id: uuid('id').primaryKey().defaultRandom(),
   kind: providerFileKind('kind').notNull(),
@@ -123,6 +142,8 @@ export const providerFiles = pgTable('provider_files', {
   size: integer('size').notNull(),
   // A new logo waits until staff have looked at it.
   approved: boolean('approved').notNull().default(true),
+  // Whether the provider can see it in its own account.
+  shared: boolean('shared').notNull().default(true),
   uploadedBy: text('uploaded_by').notNull().references((): AnyPgColumn => users.id),
   createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
 }, (t) => [index('provider_files_idx').on(t.kind, t.providerId)]);
@@ -131,6 +152,73 @@ export const providerFileData = pgTable('provider_file_data', {
   fileId: uuid('file_id').primaryKey().references(() => providerFiles.id, { onDelete: 'cascade' }),
   data: bytea('data').notNull(),
 });
+
+// ---------- Money ----------
+// Kept by hand: nothing here takes a payment. An amount to collect belongs to a provider and may be put on one final invoice.
+// What a provider owes is always the sum of its amounts less the sum of its payments, so nothing is counted twice.
+
+export const invoiceKind = pgEnum('invoice_kind', ['proforma', 'final']);
+export const chargeKind = pgEnum('charge_kind', ['accreditation', 'renewal', 'certificates', 'other', 'vat']);
+export const paymentMethod = pgEnum('payment_method', ['bank', 'cash', 'card', 'cheque', 'other']);
+export type InvoiceLine = { text: string; amount: string; kind: (typeof chargeKind.enumValues)[number]; charge?: string };
+export type InvoiceParty = { name: string; address?: string; country?: string; number?: string; vat?: string; contact?: string; email?: string; phone?: string; bank?: string };
+
+/** An invoice never changes after it is issued. A mistake is cancelled and a new one made, so the numbers have no gaps. */
+export const invoices = pgTable('provider_invoices', {
+  id: uuid('id').primaryKey(),
+  kind: invoiceKind('kind').notNull(),
+  year: integer('year').notNull(),
+  seq: integer('seq').notNull(),
+  number: text('number').notNull().unique(),
+  // The secret part of the address in the QR code.
+  token: text('token').notNull().unique(),
+  providerId: uuid('provider_id').notNull().references(() => providers.id),
+  currency: text('currency').notNull(),
+  lines: jsonb('lines').$type<InvoiceLine[]>().notNull(),
+  total: numeric('total', { precision: 12, scale: 2 }).notNull(),
+  seller: jsonb('seller').$type<InvoiceParty>().notNull(),
+  buyer: jsonb('buyer').$type<InvoiceParty>().notNull(),
+  note: text('note'),
+  issuedOn: date('issued_on').notNull(),
+  dueOn: date('due_on'),
+  // The final invoice made from this proforma.
+  finalId: uuid('final_id').references((): AnyPgColumn => invoices.id),
+  createdBy: text('created_by').notNull().references((): AnyPgColumn => users.id),
+  createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+  cancelledAt: timestamp('cancelled_at', { withTimezone: true }),
+  cancelReason: text('cancel_reason'),
+}, (t) => [uniqueIndex('provider_invoices_seq_idx').on(t.kind, t.year, t.seq), index('provider_invoices_provider_idx').on(t.providerId)]);
+
+export const charges = pgTable('provider_charges', {
+  id: uuid('id').primaryKey(),
+  providerId: uuid('provider_id').notNull().references(() => providers.id),
+  kind: chargeKind('kind').notNull(),
+  label: text('label').notNull(),
+  amount: numeric('amount', { precision: 12, scale: 2 }).notNull(),
+  currency: text('currency').notNull(),
+  dueOn: date('due_on'),
+  invoiceId: uuid('invoice_id').references(() => invoices.id),
+  // Written on the invoice itself, so it goes away if the invoice is cancelled.
+  fromInvoice: boolean('from_invoice').notNull().default(false),
+  createdBy: text('created_by').notNull().references((): AnyPgColumn => users.id),
+  createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+  removedAt: timestamp('removed_at', { withTimezone: true }),
+}, (t) => [index('provider_charges_provider_idx').on(t.providerId), index('provider_charges_invoice_idx').on(t.invoiceId)]);
+
+export const payments = pgTable('provider_payments', {
+  id: uuid('id').primaryKey(),
+  providerId: uuid('provider_id').notNull().references(() => providers.id),
+  invoiceId: uuid('invoice_id').references(() => invoices.id),
+  amount: numeric('amount', { precision: 12, scale: 2 }).notNull(),
+  currency: text('currency').notNull(),
+  paidOn: date('paid_on').notNull(),
+  method: paymentMethod('method').notNull(),
+  reference: text('reference'),
+  recordedBy: text('recorded_by').notNull().references((): AnyPgColumn => users.id),
+  createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+  voidedAt: timestamp('voided_at', { withTimezone: true }),
+  voidReason: text('void_reason'),
+}, (t) => [index('provider_payments_provider_idx').on(t.providerId), index('provider_payments_invoice_idx').on(t.invoiceId), index('provider_payments_paid_idx').on(t.paidOn)]);
 
 // ---------- Accounts ----------
 
