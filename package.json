@@ -1,0 +1,42 @@
+{
+  "name": "icpd-website",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "dev": "next dev -H 0.0.0.0 -p 3000",
+    "build": "next build",
+    "start": "node scripts/migrate.mjs && next start -H 0.0.0.0 -p 3000",
+    "typecheck": "tsc --noEmit",
+    "db:generate": "drizzle-kit generate",
+    "db:migrate": "node scripts/migrate.mjs",
+    "staff:invite": "node scripts/invite-staff.mjs"
+  },
+  "dependencies": {
+    "@fontsource-variable/alexandria": "^6.0.1",
+    "@fontsource-variable/archivo": "^6.0.1",
+    "@fontsource/ibm-plex-sans-arabic": "^6.0.0",
+    "better-auth": "^1.7.32",
+    "drizzle-orm": "^0.45.4",
+    "next": "^16.5.3",
+    "nodemailer": "^11.4.1",
+    "pg": "^8.23.1",
+    "qrcode": "^1.5.4",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
+    "zod": "^4.6.7"
+  },
+  "devDependencies": {
+    "@types/node": "^22.20.8",
+    "@types/nodemailer": "^8.0.2",
+    "@types/pg": "^8.23.1",
+    "@types/qrcode": "^1.5.6",
+    "@types/react": "^19.3.4",
+    "@types/react-dom": "^19.3.0",
+    "drizzle-kit": "^0.31.11",
+    "typescript": "^5.9.3"
+  }
+}
