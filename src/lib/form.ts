@@ -1,6 +1,8 @@
 import type { Lang } from './i18n';
 
-export type FormState = { ok?: boolean; message?: string; errors?: Record<string, string> } | null;
+/** A one-use link for someone else. It travels only in the answer to the person who made it, and is never stored or logged. */
+export type SharedLink = { url: string; name: string; email: string; subject: string; message: string; days: number; emailed: boolean | null };
+export type FormState = { ok?: boolean; message?: string; errors?: Record<string, string>; link?: SharedLink } | null;
 export const words = (lang: Lang) => (en: string, ar: string) => (lang === 'ar' ? ar : en);
 
 /** Reads one text value from a submitted form, trimmed and cut to a safe length. */

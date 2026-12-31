@@ -9,7 +9,9 @@ import { statusText, type Status } from '@/lib/applications';
 import { words } from '@/lib/form';
 import { one, read, type PageParams } from '@/lib/page';
 import { stamp } from '@/lib/stamp';
+import { staffTitle } from '@/lib/staff-pages';
 
+export const generateMetadata = staffTitle('/applications');
 export default async function Page({ params, searchParams }: PageParams) {
   const { lang } = await read(params); const say = words(lang);
   const { roles } = await requireStaff(lang, ['sales', 'finance', 'administration']);

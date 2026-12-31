@@ -2,19 +2,20 @@ import Image from 'next/image';
 import Link from 'next/link';
 import { CategoryIcon } from '@/components/CategoryIcon';
 import { SealField } from '@/components/SealField';
-import { Lookup, QuoteBand } from '@/components/ui';
+import { Lookup } from '@/components/Lookup';
+import { QuoteBand } from '@/components/ui';
 import { benefits } from '@/content/benefits';
 import { faqs } from '@/content/faq';
 import { services } from '@/content/services';
 import { stages } from '@/content/stages';
-import { asLang, pick } from '@/lib/i18n';
 import { pageMeta } from '@/lib/meta';
+import { read } from '@/lib/page';
 
 type P = { params: Promise<{ lang: string }> };
 
 export async function generateMetadata({ params }: P) {
   const { lang } = await params;
-  const m = pageMeta(lang, '', { en: 'International CPD | Private CPD accreditation from the UK', ar: 'International CPD | اعتماد خاص للتطوير المهني المستمر من بريطانيا' }, {
+  const m = await pageMeta(lang, '', { en: 'International CPD | Private CPD accreditation from the UK', ar: 'International CPD | اعتماد خاص للتطوير المهني المستمر من بريطانيا' }, {
     en: 'Evidence-led accreditation for courses, conferences, professional programmes and learning platforms, with independent human decisions.',
     ar: 'اعتماد قائم على الأدلة للدورات والمؤتمرات والبرامج المهنية ومنصات التعلّم، بقرارات بشرية مستقلة.',
   });
@@ -22,8 +23,7 @@ export async function generateMetadata({ params }: P) {
 }
 
 export default async function Home({ params }: P) {
-  const lang = asLang((await params).lang);
-  const L = pick(lang);
+  const { lang, L } = await read(params);
   return (
     <>
       <section className="hero">

@@ -2,7 +2,7 @@ import Link from 'next/link';
 import { confirmEmail } from '@/actions/account';
 import { Narrow } from '@/components/AccountShell';
 import { ActionForm } from '@/components/ActionForm';
-import { accountsReady } from '@/lib/auth';
+import { accountsMode } from '@/lib/accounts';
 import { words } from '@/lib/form';
 import { one, read, type PageParams } from '@/lib/page';
 import { tokenWorks } from '@/lib/tokens';
@@ -12,7 +12,7 @@ export const generateMetadata = async ({ params }: PageParams) => ({ title: (awa
 export default async function Page({ params, searchParams }: PageParams) {
   const { lang } = await read(params); const say = words(lang);
   const token = one((await searchParams).token);
-  if (accountsReady() && token && await tokenWorks(token, 'confirm_email')) {
+  if ((await accountsMode()) !== 'closed' && token && await tokenWorks(token, 'confirm_email')) {
     return (
       <Narrow title={say('Confirm your email', 'أكّد بريدك الإلكتروني')} lead={say('One click and your account is open.', 'ضغطة واحدة ويُفتح حسابك.')}>
         <ActionForm action={confirmEmail.bind(null, lang)} submit={say('Confirm my email', 'تأكيد بريدي')} busy={say('Confirming', 'جارٍ التأكيد')}><input type="hidden" name="token" value={token} /></ActionForm>

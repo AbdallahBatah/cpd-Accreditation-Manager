@@ -4,14 +4,15 @@ import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { useEffect, useRef, useState, type PointerEvent, type ReactNode } from 'react';
 import { CategoryIcon } from '@/components/CategoryIcon';
-import { Lookup } from '@/components/ui';
-import { checkLinks, menu, processLinks, type MenuEntry } from '@/content/nav';
+import { Lookup } from '@/components/Lookup';
+import type { MenuEntry } from '@/content/nav';
 import type { Lang, T } from '@/lib/i18n';
 
+type Link3 = { href: string; label: T; text: T };
 export type MenuCategory = { slug: string; name: T; group: T };
 const wide = () => window.matchMedia('(min-width: 68.01rem)').matches;
 
-export function HeaderNav({ lang, categories }: { lang: Lang; categories: MenuCategory[] }) {
+export function HeaderNav({ lang, categories, menu, processLinks, checkLinks }: { lang: Lang; categories: MenuCategory[]; menu: MenuEntry[]; processLinks: Link3[]; checkLinks: Link3[] }) {
   const path = usePathname();
   const ar = lang === 'ar';
   const [open, setOpen] = useState(false); // the whole menu, on small screens
@@ -41,7 +42,7 @@ export function HeaderNav({ lang, categories }: { lang: Lang; categories: MenuCa
   const here = (href: string) => (path === href ? 'page' : path.startsWith(`${href}/`) ? 'true' : undefined);
   const link = (href: string, children: ReactNode) => <Link href={`/${lang}${href}`} aria-current={here(`/${lang}${href}`)} onClick={shut}>{children}</Link>;
   const entry = (href: string, icon: string, label: T, text: T) => <li key={href}>{link(href, <><CategoryIcon slug={icon} /><b>{label[lang]}</b><span>{text[lang]}</span></>)}</li>;
-  const described = (items: typeof checkLinks) => items.map((i) => entry(i.href, i.href, i.label, i.text));
+  const described = (items: Link3[]) => items.map((i) => entry(i.href, i.href, i.label, i.text));
 
   const panels: Record<NonNullable<MenuEntry['panel']>, ReactNode> = {
     categories: (

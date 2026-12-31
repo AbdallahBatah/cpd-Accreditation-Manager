@@ -1,8 +1,9 @@
 import Link from 'next/link';
-import { Lookup, PageHead, Rows } from '@/components/ui';
+import { Lookup } from '@/components/Lookup';
+import { PageHead, Rows } from '@/components/ui';
 import { serviceBySlug } from '@/content/services';
 import type { Lang, T } from '@/lib/i18n';
-import { pick } from '@/lib/i18n';
+import { text, wording } from '@/lib/content';
 import { cleanReference, findRecord, type PublicStatus } from '@/lib/records';
 
 export const statusText: Record<PublicStatus, T> = {
@@ -22,7 +23,7 @@ export const day = (v: string, lang: Lang) =>
   new Intl.DateTimeFormat(lang === 'ar' ? 'ar-u-nu-latn-ca-gregory' : 'en-GB', { dateStyle: 'long', timeZone: 'UTC' }).format(new Date(`${v}T00:00:00Z`));
 
 export async function VerifyView({ lang, reference }: { lang: Lang; reference: string }) {
-  const L = pick(lang);
+  const L = wording(lang);
   const ref = cleanReference(reference);
   let result: Awaited<ReturnType<typeof findRecord>> | 'error' = null;
   if (ref) {
@@ -44,7 +45,7 @@ export async function VerifyView({ lang, reference }: { lang: Lang; reference: s
             <p>{L({ en: 'Check the reference and try again. If it is printed correctly and still not found, tell us so we can look into it.', ar: 'راجع الرقم وحاول مرة أخرى. وإذا كان مطبوعاً بشكل صحيح ولم نجده، فأخبرنا لنتحقق من الأمر.' })}</p>
             <p><Link href={`/${lang}/contact?type=record`}>{L({ en: 'Report a reference', ar: 'أبلغ عن رقم مرجعي' })}</Link></p></div>}
           {result && result !== 'error' && <div className="frame"><div className="in">
-            <span className={`status ${result.status}`}>{statusText[result.status][lang]}</span>
+            <span className={`status ${result.status}`}>{text(statusText[result.status])[lang]}</span>
             <h2 style={{ margin: '1rem 0 1.2rem', fontSize: '1.6rem' }}><bdi>{result.title}</bdi></h2>
             <Rows tight rows={[
               [L({ en: 'Reference', ar: 'الرقم المرجعي' }), <bdi key="r">{result.reference}</bdi>],
@@ -55,7 +56,7 @@ export async function VerifyView({ lang, reference }: { lang: Lang; reference: s
               [L({ en: 'Issued', ar: 'تاريخ الإصدار' }), day(result.issuedOn, lang)],
               [L({ en: 'Valid until', ar: 'سارٍ حتى' }), day(result.expiresOn, lang)],
             ]} />
-            <p style={{ marginTop: '1.2rem' }}>{statusHelp[result.status][lang]}</p>
+            <p style={{ marginTop: '1.2rem' }}>{text(statusHelp[result.status])[lang]}</p>
             <p style={{ marginTop: '.8rem' }}><Link href={`/${lang}/learners`}>{L({ en: 'How to read a record or certificate', ar: 'كيف تقرأ السجل أو الشهادة' })}</Link></p>
             <p><Link href={`/${lang}/contact?type=record`}>{L({ en: 'Report something that does not match', ar: 'أبلغ عن شيء غير متطابق' })}</Link></p>
           </div></div>}

@@ -1,11 +1,57 @@
-import { redirect } from 'next/navigation';
+import { and, count, desc, eq, gte, inArray, isNull, sql } from 'drizzle-orm';
+import Link from 'next/link';
+import { takeFullAccess } from '@/actions/staff';
+import { ActionForm } from '@/components/ActionForm';
+import { StaffIcon } from '@/components/StaffIcon';
+import { db } from '@/db';
+import { accreditationRecords, applications, auditEvents, enquiries, organisations, siteTexts, staffMembers, users } from '@/db/schema';
 import { requireStaff } from '@/lib/access';
-import { read, type PageParams } from '@/lib/page';
-import { staffPages } from '@/lib/staff-pages';
+import { eventName } from '@/lib/event-names';
+import { words } from '@/lib/form';
+import { one, read, type PageParams } from '@/lib/page';
+import { isFull, roleNames, salesKinds } from '@/lib/roles';
+import { menuFor } from '@/lib/staff-pages';
+import { stamp } from '@/lib/stamp';
 
-export default async function Page({ params }: PageParams) {
-  const { lang } = await read(params);
-  const { roles } = await requireStaff(lang);
-  const first = staffPages.find((p) => p.roles.some((r) => roles.includes(r)));
-  redirect(`/${lang}/staff${first?.href ?? '/no-access'}`);
+export const generateMetadata = async ({ params }: PageParams) => ({ title: (await read(params)).ar ? 'لوحة التحكم' : 'Dashboard' });
+export default async function Page({ params, searchParams }: PageParams) {
+  const { lang } = await read(params); const say = words(lang);
+  const { user, roles, full } = await requireStaff(lang);
+  const has = (...need: string[]) => need.some((r) => (roles as string[]).includes(r));
+  const d = db(); const today = new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/London' }).format(new Date());
+  const n = async (q: PromiseLike<{ n: number }[]>) => (await q)[0]?.n ?? 0;
+  const staff = has('system') ? await d.select({ roles: staffMembers.roles, off: users.disabledAt }).from(staffMembers).innerJoin(users, eq(users.id, staffMembers.userId)) : [];
+  const [newMail, states, clients, courses, texts, events] = await Promise.all([
+    has('sales', 'administration') ? n(d.select({ n: count() }).from(enquiries).where(and(eq(enquiries.status, 'new'), has('administration') ? undefined : inArray(enquiries.kind, [...salesKinds])))) : 0,
+    has('sales', 'finance', 'administration') ? d.select({ s: applications.status, n: count() }).from(applications).groupBy(applications.status) : [],
+    has('sales', 'finance', 'administration') ? n(d.select({ n: count() }).from(organisations)) : 0,
+    full ? n(d.select({ n: count() }).from(accreditationRecords).where(and(eq(accreditationRecords.status, 'active'), gte(accreditationRecords.expiresOn, today)))) : 0,
+    has('administration', 'system') ? n(d.select({ n: count() }).from(siteTexts)) : 0,
+    has('system') ? d.select({ e: auditEvents, who: users.name }).from(auditEvents).leftJoin(users, eq(users.id, auditEvents.actorId)).orderBy(desc(auditEvents.createdAt)).limit(6) : [],
+  ]);
+  const inState = (s: string) => states.find((x) => x.s === s)?.n ?? 0;
+  const todo = [
+    has('sales', 'administration') && { href: '/enquiries', n: newMail, text: say('New enquiries', 'استفسارات جديدة') },
+    has('sales', 'finance') && { href: '/applications?status=awaiting_quote', n: inState('awaiting_quote'), text: say('Waiting for a quotation', 'بانتظار عرض السعر') },
+    has('administration') && { href: '/applications?status=submitted', n: inState('submitted'), text: say('Applications to check', 'طلبات تحتاج إلى فحص') },
+  ].filter((x) => !!x);
+  const facts: Record<string, string> = {
+    '/clients': say(`Accounts: ${clients}`, `الحسابات: ${clients}`), '/courses': say(`Current: ${courses}`, `السارية: ${courses}`),
+    '/content': texts ? say(`Texts changed: ${texts}`, `نصوص معدّلة: ${texts}`) : '', '/people': say(`Active: ${staff.filter((s) => !s.off).length}`, `النشطون: ${staff.filter((s) => !s.off).length}`),
+  };
+  const mayTake = has('system') && !full && !staff.some((s) => !s.off && isFull(s.roles));
+  return (
+    <section className="band sheet"><div className="wrap">
+      <h1 className="acct-title">{say('Hello, ', 'مرحباً ')}<bdi>{user.name}</bdi></h1>
+      <p className="muted">{full ? say('Full access', 'صلاحية كاملة') : roles.map((r) => roleNames[r][lang]).join(say(', ', '، '))}</p>
+      {one((await searchParams).done) === 'full' && full && <p className="notice good" role="status">{say('Your account now has full access.', 'أصبح لحسابك صلاحية كاملة.')}</p>}
+      {mayTake && <div className="notice take"><div><h2>{say('Get full access', 'احصل على الصلاحية الكاملة')}</h2>
+        <p>{say('Your account manages staff only. Take full access to work with clients, applications, courses and content as well. This is offered once, while nobody else has it, and it is written in the activity log.', 'حسابك يدير الموظفين فقط. خذ الصلاحية الكاملة لإدارة العملاء والطلبات والدورات والمحتوى أيضاً. تظهر هذه الخطوة ما دام لا أحد يملكها، وتُكتب في سجل الأحداث.')}</p></div>
+        <ActionForm compact lang={lang} action={takeFullAccess.bind(null, lang)} submit={say('Give me full access', 'امنحني الصلاحية الكاملة')} busy="…" /></div>}
+      {todo.length > 0 && <ul className="todo">{todo.map((t) => <li key={t.href}><Link href={`/${lang}/staff${t.href}`} className={t.n ? 'some' : undefined}><b>{t.n}</b><span>{t.text}</span></Link></li>)}</ul>}
+      {menuFor(roles).map((g) => <div className="dash" key={g.title.en}><h2>{g.title[lang]}</h2><ul>{g.pages.map((p) => (
+        <li key={p.href}><Link href={`/${lang}/staff${p.href}`}><StaffIcon name={p.icon} /><span><b>{p.label[lang]}</b><span>{p.text[lang]}</span>{facts[p.href] && <span className="fact">{facts[p.href]}</span>}</span></Link></li>))}</ul></div>)}
+      {events.length > 0 && <div className="dash"><h2>{say('Latest activity', 'آخر الأحداث')}</h2><ul className="plain-list">{events.map(({ e, who }) => <li key={e.id}><b><bdi>{who ?? say('Not signed in', 'غير مسجل')}</bdi></b>: {eventName(e.action, lang)} <span className="muted">{stamp(e.createdAt, lang)}</span></li>)}</ul></div>}
+    </div></section>
+  );
 }

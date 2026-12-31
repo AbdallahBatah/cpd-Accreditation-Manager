@@ -61,7 +61,7 @@ export const userKind = pgEnum('user_kind', ['client', 'staff']);
 export const orgKind = pgEnum('org_kind', ['organisation', 'individual']);
 export const clientRole = pgEnum('client_role', ['owner', 'editor', 'finance', 'reader']);
 export const staffRole = pgEnum('staff_role', ['sales', 'finance', 'administration', 'system']);
-export const tokenPurpose = pgEnum('token_purpose', ['confirm_email', 'reset_password', 'staff_invite']);
+export const tokenPurpose = pgEnum('token_purpose', ['confirm_email', 'reset_password', 'staff_invite', 'client_invite']);
 
 // The next five tables are read and written by the sign-in library (see src/lib/auth.ts), so their field names must not change.
 // Named app_users because the company's earlier program may have left a table called users in the same database.
@@ -307,3 +307,40 @@ export const clarifications = pgTable('application_clarifications', {
   repliedAt: at('replied_at'),
   settledAt: at('settled_at'),
 }, (t) => [index('clarifications_application_idx').on(t.applicationId)]);
+
+// ---------- Site content managed by staff ----------
+
+/** New wording for a text that is part of the site. The original stays in the code, so it can always be restored. */
+export const siteTexts = pgTable('site_texts', {
+  key: text('key').primaryKey(),
+  en: text('en').notNull(),
+  ar: text('ar').notNull(),
+  updatedBy: text('updated_by').references(() => users.id),
+  updatedAt: at('updated_at').notNull().defaultNow(),
+});
+
+/** Contact details and similar single values. */
+export const siteSettings = pgTable('site_settings', {
+  key: text('key').primaryKey(),
+  value: text('value').notNull(),
+  updatedAt: at('updated_at').notNull().defaultNow(),
+});
+
+/** Pages and questions that staff add. `kind` is "page" or "question"; for a question the title is the question and the body the answer. */
+export const siteEntries = pgTable('site_entries', {
+  id: uuid('id').primaryKey().defaultRandom(),
+  kind: text('kind').notNull(),
+  slug: text('slug').unique(),
+  titleEn: text('title_en').notNull(),
+  titleAr: text('title_ar').notNull(),
+  leadEn: text('lead_en').notNull().default(''),
+  leadAr: text('lead_ar').notNull().default(''),
+  bodyEn: text('body_en').notNull(),
+  bodyAr: text('body_ar').notNull(),
+  position: integer('position').notNull().default(0),
+  published: boolean('published').notNull().default(false),
+  inFooter: boolean('in_footer').notNull().default(false),
+  updatedBy: text('updated_by').references(() => users.id),
+  createdAt: at('created_at').notNull().defaultNow(),
+  updatedAt: at('updated_at').notNull().defaultNow(),
+});

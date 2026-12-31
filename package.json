@@ -13,6 +13,7 @@
     "typecheck": "tsc --noEmit",
     "db:generate": "drizzle-kit generate",
     "db:migrate": "node scripts/migrate.mjs",
+    "texts": "node scripts/site-texts.mjs",
     "staff:invite": "node scripts/invite-staff.mjs",
     "staff:full-access": "node scripts/full-access.mjs"
   },

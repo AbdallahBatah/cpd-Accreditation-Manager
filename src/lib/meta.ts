@@ -1,8 +1,11 @@
 import type { Metadata } from 'next';
+import { syncContent, text } from './content';
 import { asLang, type T } from './i18n';
 
-export function pageMeta(langParam: string, path: string, title: T, description: T): Metadata {
+export async function pageMeta(langParam: string, path: string, titleIn: T, descriptionIn: T): Promise<Metadata> {
   const lang = asLang(langParam);
+  await syncContent();
+  const title = text(titleIn); const description = text(descriptionIn);
   return {
     title: title[lang],
     description: description[lang],

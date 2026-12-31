@@ -52,7 +52,7 @@ export default async function Page({ params }: PageParams) {
         <div className="wrap split lean">
           <div><h2>{L({ en: 'What you need to demonstrate', ar: 'ما الذي عليك إثباته' })}</h2>
             <p>{L({ en: 'Attendance or an exam result is not enough by itself. A reviewer looks at your practice, and an independent person makes the decision.', ar: 'لا يكفي الحضور أو نتيجة الاختبار وحدهما. ينظر مراجع في أدائك، ويتخذ القرار شخص مستقل.' })}</p></div>
-          <ul className="plain">{competences.map((c) => <li key={c.en}>{c[lang]}</li>)}</ul>
+          <ul className="plain">{competences.map((c) => <li key={c.en}>{L(c)}</li>)}</ul>
         </div>
       </section>
       <section className="band">

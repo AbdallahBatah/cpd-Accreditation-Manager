@@ -3,12 +3,13 @@
 import { createContext, startTransition, useActionState, useContext, useEffect, useRef, useState, type InputHTMLAttributes, type ReactNode, type TextareaHTMLAttributes } from 'react';
 import type { FormState } from '@/lib/form';
 import type { Lang } from '@/lib/i18n';
+import { ShareLink } from './ShareLink';
 
 const Errors = createContext<Record<string, string>>({});
 type Action = (state: FormState, d: FormData) => Promise<FormState>;
 
 /** A form that keeps what was typed when something needs correcting, and moves to the first problem. */
-export function ActionForm({ action, submit, busy, children, className = 'btn', resetOnOk, compact }: { action: Action; submit: string; busy: string; children?: ReactNode; className?: string; resetOnOk?: boolean; compact?: boolean }) {
+export function ActionForm({ action, submit, busy, children, className = 'btn', resetOnOk, compact, lang = 'en' }: { action: Action; submit: string; busy: string; children?: ReactNode; className?: string; resetOnOk?: boolean; compact?: boolean; lang?: Lang }) {
   const [state, dispatch, pending] = useActionState(action, null);
   const form = useRef<HTMLFormElement>(null);
   const note = useRef<HTMLParagraphElement>(null);
@@ -31,6 +32,7 @@ export function ActionForm({ action, submit, busy, children, className = 'btn', 
         }}>
         {children}
         <div role={state?.ok ? 'status' : 'alert'}>{state?.message && <p ref={note} tabIndex={-1} className={state.ok ? 'notice good' : 'notice bad'}>{state.message}</p>}</div>
+        {state?.link && <ShareLink key={state.link.url} lang={lang} link={state.link} />}
         <button className={className} disabled={pending}>{pending ? busy : submit}</button>
       </form>
     </Errors.Provider>
@@ -123,12 +125,12 @@ export function PasswordField({ lang, name = 'password', label, hint, fresh }: {
   );
 }
 
-export function SelectField({ name, label, options, empty, defaultValue = '', autoComplete }: { name: string; label: string; options: [string, string][]; empty?: string; defaultValue?: string; autoComplete?: string }) {
+export function SelectField({ name, id = name, label, options, empty, defaultValue = '', autoComplete }: { name: string; id?: string; label: string; options: [string, string][]; empty?: string; defaultValue?: string; autoComplete?: string }) {
   const error = useContext(Errors)[name];
   return (
     <div className="field">
-      <label htmlFor={name}>{label}</label>
-      <select id={name} name={name} defaultValue={defaultValue} autoComplete={autoComplete} aria-invalid={!!error} aria-describedby={error ? `${name}-e` : undefined}>
+      <label htmlFor={id}>{label}</label>
+      <select id={id} name={name} defaultValue={defaultValue} autoComplete={autoComplete} aria-invalid={!!error} aria-describedby={error ? `${name}-e` : undefined}>
         {empty && <option value="">{empty}</option>}
         {options.map(([v, l]) => <option key={v} value={v}>{l}</option>)}
       </select>

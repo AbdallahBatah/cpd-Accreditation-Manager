@@ -14,7 +14,9 @@ import { words } from '@/lib/form';
 import { read, type PageParams } from '@/lib/page';
 import { scanReady } from '@/lib/scan';
 import { stamp } from '@/lib/stamp';
+import { staffTitle } from '@/lib/staff-pages';
 
+export const generateMetadata = staffTitle('/applications');
 export default async function Page({ params }: PageParams<{ id: string }>) {
   const { lang } = await read(params); const say = words(lang); const { id } = await params;
   const { roles } = await requireStaff(lang, ['sales', 'finance', 'administration']);

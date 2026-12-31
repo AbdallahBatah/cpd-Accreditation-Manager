@@ -1,4 +1,4 @@
-// Gives one staff account every role. Only someone with access to the server can do this; the Staff page does not offer it.
+// Gives one staff account every role. For emergencies: normally full access is given in the staff panel.
 // Use: npm run staff:full-access                      (when there is only one staff account)
 //      npm run staff:full-access -- name@example.com
 import pg from 'pg';

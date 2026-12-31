@@ -6,13 +6,10 @@ import { twoFactor } from 'better-auth/plugins';
 import { eq } from 'drizzle-orm';
 import { db } from '@/db';
 import { credentials, sessions, twoFactors, users, verifications } from '@/db/schema';
-import { mailReady } from './mail';
 import { site } from './site';
 
 /** Enough for staff to sign in and read enquiries, even while client accounts are closed. */
 export const staffReady = () => !!process.env.DATABASE_URL && (process.env.AUTH_SECRET?.length ?? 0) >= 32;
-/** Client accounts also need email, and the company's decision to open them. */
-export const accountsReady = () => staffReady() && site.accountsOpen && mailReady();
 
 const DAY = 86_400;
 export const PASSWORD_MIN = 12;

@@ -8,15 +8,16 @@ import { headers } from 'next/headers';
 import { redirect } from 'next/navigation';
 import { after } from 'next/server';
 import { isCountry } from '@/content/countries';
-import { legalVersion } from '@/content/legal';
 import { db } from '@/db';
 import { consents, credentials, memberships, organisations, sessions, users } from '@/db/schema';
 import { current, requireClient } from '@/lib/access';
 import { audit } from '@/lib/audit';
-import { accountsReady, auth, staffReady, PASSWORD_MAX, PASSWORD_MIN } from '@/lib/auth';
+import { accountsMode } from '@/lib/accounts';
+import { auth, staffReady, PASSWORD_MAX, PASSWORD_MIN } from '@/lib/auth';
 import { field, INSTAGRAM, isEmail, LINKEDIN, secretField, webAddress, words, type FormState } from '@/lib/form';
 import { asLang, type Lang } from '@/lib/i18n';
-import { sendMail } from '@/lib/mail';
+import { legalEdition, syncContent } from '@/lib/content';
+import { mailReady, sendMail } from '@/lib/mail';
 import { clearTries, tooMany, visitor } from '@/lib/throttle';
 import { issueToken, useToken } from '@/lib/tokens';
 
@@ -33,7 +34,7 @@ function passwordProblem(lang: Lang, password: string, email = '') {
 
 export async function register(langIn: string, _: FormState, d: FormData): Promise<FormState> {
   const lang = asLang(langIn); const say = words(lang);
-  if (!accountsReady()) return closed(lang);
+  if ((await accountsMode()) !== 'open') return closed(lang);
   if (field(d, 'fax')) redirect(`/${lang}/account/check-email`); // Hidden field: only form-filling bots see it.
 
   const company = field(d, 'kind') !== 'individual';
@@ -63,6 +64,7 @@ export async function register(langIn: string, _: FormState, d: FormData): Promi
 
   if (await tooMany(`register-ip:${await visitor()}`, 20, 60) || await tooMany(`register:${v.email}`, 4, 60)) return slowDown(lang);
 
+  await syncContent();
   // The password is hashed either way, so the time taken does not reveal whether the address is already used.
   const password = await (await auth().$context).password.hash(v.password);
   const id = randomUUID();
@@ -75,7 +77,7 @@ export async function register(langIn: string, _: FormState, d: FormData): Promi
       : { kind: 'individual', legalName: v.name, country: v.country, linkedin: v.noLinkedin ? null : webAddress(v.linkedin, LINKEDIN), linkedinException: v.noLinkedin ? v.linkedinException : null, instagram: v.instagram ? webAddress(v.instagram, INSTAGRAM) : null },
     ).returning({ id: organisations.id });
     await tx.insert(memberships).values({ organisationId: org.id, userId: id, role: 'owner', jobTitle: company ? v.jobTitle : null });
-    const agreed = { userId: id, version: legalVersion, language: lang };
+    const agreed = { userId: id, version: legalEdition(), language: lang };
     await tx.insert(consents).values([
       { ...agreed, document: 'terms', granted: true }, { ...agreed, document: 'privacy', granted: true },
       ...(company ? [{ ...agreed, document: 'authority', granted: true }] : []),
@@ -98,7 +100,7 @@ export async function register(langIn: string, _: FormState, d: FormData): Promi
 
 export async function resendConfirmation(langIn: string, _: FormState, d: FormData): Promise<FormState> {
   const lang = asLang(langIn); const say = words(lang);
-  if (!accountsReady()) return closed(lang);
+  if (!mailReady() || (await accountsMode()) === 'closed') return closed(lang);
   const email = field(d, 'email').toLowerCase();
   if (!isEmail(email)) return { errors: { email: say('Enter an email address such as name@example.com.', 'أدخل بريداً إلكترونياً مثل name@example.com.') } };
   if (await tooMany(`mail-ip:${await visitor()}`, 30, 60) || await tooMany(`resend:${email}`, 3, 60)) return slowDown(lang);
@@ -112,7 +114,7 @@ export async function resendConfirmation(langIn: string, _: FormState, d: FormDa
 
 export async function confirmEmail(langIn: string, _: FormState, d: FormData): Promise<FormState> {
   const lang = asLang(langIn);
-  if (!accountsReady()) return closed(lang);
+  if ((await accountsMode()) === 'closed') return closed(lang);
   const person = await db().transaction(async (tx) => {
     const userId = await useToken(field(d, 'token'), 'confirm_email', tx);
     if (!userId) return null;
@@ -141,7 +143,7 @@ export async function signIn(langIn: string, _: FormState, d: FormData): Promise
   try {
     const r = await auth().api.signInEmail({ body: { email, password }, headers: await headers() });
     const [u] = await db().select({ id: users.id, kind: users.kind }).from(users).where(eq(users.email, email));
-    if (u.kind === 'client' && !accountsReady()) { await auth().api.signOut({ headers: await headers() }).catch(() => {}); return closed(lang); }
+    if (u.kind === 'client' && (await accountsMode()) === 'closed') { await auth().api.signOut({ headers: await headers() }).catch(() => {}); return closed(lang); }
     kind = u.kind; second = 'twoFactorRedirect' in r;
     // With two steps the count is cleared only after the second one.
     if (!second) { await clearTries(key); await audit({ actorId: u.id, action: 'sign_in.succeeded' }); }
@@ -169,6 +171,7 @@ export async function askReset(langIn: string, _: FormState, d: FormData): Promi
   if (!staffReady()) return closed(lang);
   const email = field(d, 'email').toLowerCase();
   if (!isEmail(email)) return { errors: { email: say('Enter an email address such as name@example.com.', 'أدخل بريداً إلكترونياً مثل name@example.com.') } };
+  if (!mailReady()) return { message: say('We cannot send email yet. Ask International CPD for a link to choose a new password.', 'لا يمكننا إرسال البريد حالياً. اطلب من International CPD رابطاً لاختيار كلمة مرور جديدة.') };
   if (await tooMany(`mail-ip:${await visitor()}`, 30, 60) || await tooMany(`reset:${email}`, 3, 60)) return slowDown(lang);
   after(async () => {
     const [u] = await db().select({ user: users }).from(users).innerJoin(credentials, eq(credentials.userId, users.id)).where(eq(users.email, email));
@@ -180,24 +183,28 @@ export async function askReset(langIn: string, _: FormState, d: FormData): Promi
 }
 
 /** Shared by "choose a new password" and "set up my staff account". */
-export async function setPassword(langIn: string, purpose: 'reset_password' | 'staff_invite', _: FormState, d: FormData): Promise<FormState> {
+export async function setPassword(langIn: string, purpose: 'reset_password' | 'staff_invite' | 'client_invite', _: FormState, d: FormData): Promise<FormState> {
   const lang = asLang(langIn);
   if (!staffReady()) return closed(lang);
-  const invite = purpose === 'staff_invite';
+  const invite = purpose !== 'reset_password'; const client = purpose === 'client_invite';
+  if (client && (await accountsMode()) === 'closed') return closed(lang);
+  if (client && d.get('terms') !== 'on') return { errors: { terms: words(lang)('Please read and accept these to continue.', 'يرجى قراءتها والموافقة عليها للمتابعة.') } };
+  await syncContent();
   const password = secretField(d, 'password');
   const weak = passwordProblem(lang, password);
   if (weak) return { errors: { password: weak } };
   const hashed = await (await auth().$context).password.hash(password);
   const person = await db().transaction(async (tx) => {
-    const userId = await useToken(field(d, 'token'), invite ? 'staff_invite' : 'reset_password', tx);
+    const userId = await useToken(field(d, 'token'), purpose, tx);
     if (!userId) return null;
     const [u] = await tx.select().from(users).where(eq(users.id, userId));
-    if (u.disabledAt || (invite && u.kind !== 'staff')) return null;
+    if (u.disabledAt || (invite && u.kind !== (client ? 'client' : 'staff'))) return null;
     await tx.insert(credentials).values({ id: randomUUID(), accountId: userId, providerId: 'credential', userId, password: hashed })
       .onConflictDoUpdate({ target: [credentials.userId, credentials.providerId], set: { password: hashed, updatedAt: new Date() } });
     if (invite) await tx.update(users).set({ emailVerified: true, updatedAt: new Date() }).where(eq(users.id, userId));
+    if (client) await tx.insert(consents).values((['terms', 'privacy'] as const).map((document) => ({ userId, document, version: legalEdition(), language: lang, granted: true })));
     await tx.delete(sessions).where(eq(sessions.userId, userId));
-    await audit({ actorId: userId, action: invite ? 'staff.activated' : 'password.reset', subjectId: userId }, tx);
+    await audit({ actorId: userId, action: client ? 'account.activated' : invite ? 'staff.activated' : 'password.reset', subjectId: userId }, tx);
     return u;
   });
   if (!person) return { message: words(lang)('This link has already been used or has expired. Ask for a new one.', 'استُخدم هذا الرابط من قبل أو انتهت صلاحيته. اطلب رابطاً جديداً.') };

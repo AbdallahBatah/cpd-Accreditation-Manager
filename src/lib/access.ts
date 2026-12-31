@@ -6,8 +6,10 @@ import { cache } from 'react';
 import { db } from '@/db';
 import { memberships, organisations, staffMembers, staffRole, users } from '@/db/schema';
 import { audit } from './audit';
-import { accountsReady, auth, staffReady } from './auth';
+import { accountsMode } from './accounts';
+import { auth, staffReady } from './auth';
 import type { Lang } from './i18n';
+import { isFull } from './roles';
 
 export type StaffRole = (typeof staffRole.enumValues)[number];
 const STAFF_SESSION_HOURS = 12;
@@ -20,7 +22,7 @@ export const current = cache(async () => {
   if (!s) return null;
   const [user] = await db().select().from(users).where(eq(users.id, s.user.id));
   if (!user || user.disabledAt || !user.emailVerified) return null;
-  if (user.kind === 'client' && !accountsReady()) return null;
+  if (user.kind === 'client' && (await accountsMode()) === 'closed') return null;
   if (user.kind === 'staff' && Date.now() - new Date(s.session.createdAt).getTime() > STAFF_SESSION_HOURS * 3_600_000) return null;
   return { user, session: s.session };
 });
@@ -53,5 +55,15 @@ export async function requireStaff(lang: Lang, need?: StaffRole[]) {
     await audit({ actorId: me.user.id, action: 'access.refused', detail: { needed: need } });
     redirect(`/${lang}/staff/no-access`);
   }
-  return { ...me, roles };
+  return { ...me, roles, full: isFull(roles) };
+}
+
+/** Only for accounts with every role. */
+export async function requireFull(lang: Lang) {
+  const me = await requireStaff(lang);
+  if (!me.full) {
+    await audit({ actorId: me.user.id, action: 'access.refused', detail: { needed: 'full access' } });
+    redirect(`/${lang}/staff/no-access`);
+  }
+  return me;
 }

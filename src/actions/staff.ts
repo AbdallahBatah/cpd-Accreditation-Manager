@@ -2,7 +2,7 @@
 
 import { randomUUID } from 'node:crypto';
 import { APIError } from 'better-auth/api';
-import { and, eq, ne } from 'drizzle-orm';
+import { and, arrayContains, eq, isNull, ne } from 'drizzle-orm';
 import { revalidatePath } from 'next/cache';
 import { headers } from 'next/headers';
 import { redirect } from 'next/navigation';
@@ -11,12 +11,12 @@ import { enquiries, enquiryStatus, sessions, staffMembers, staffRole, twoFactors
 import { current, requireStaff, type StaffRole } from '@/lib/access';
 import { audit } from '@/lib/audit';
 import { auth, staffReady } from '@/lib/auth';
-import { mayRead, rolesClash } from '@/lib/roles';
-import { field, isEmail, secretField, words, type FormState } from '@/lib/form';
+import { isFull, mayRead, rolesClash } from '@/lib/roles';
+import { field, isEmail, secretField, words, type FormState, type SharedLink } from '@/lib/form';
 import { asLang, type Lang } from '@/lib/i18n';
-import { sendMail } from '@/lib/mail';
+import { handOver, newCode } from '@/lib/links';
 import { clearTries, tooMany } from '@/lib/throttle';
-import { cancelTokens, issueToken } from '@/lib/tokens';
+import { cancelTokens } from '@/lib/tokens';
 
 const code = (d: FormData) => field(d, 'code', 20).replace(/[٠-٩]/g, (c) => String(c.charCodeAt(0) - 0x660)).replace(/\s/g, '');
 
@@ -79,8 +79,9 @@ export async function secondStep(langIn: string, _: FormState, d: FormData): Pro
   redirect(`/${lang}/staff`);
 }
 
-function readRoles(d: FormData, lang: Lang): { roles: StaffRole[] } | { problem: string } {
+function readRoles(d: FormData, lang: Lang, full: boolean): { roles: StaffRole[] } | { problem: string } {
   const say = words(lang);
+  if (d.get('full') === 'on') return full ? { roles: [...staffRole.enumValues] } : { problem: say('Only someone with full access can give full access.', 'لا يمنح الصلاحية الكاملة إلا من يملكها.') };
   const roles = staffRole.enumValues.filter((r) => d.getAll('roles').includes(r));
   if (!roles.length) return { problem: say('Choose at least one role.', 'اختر دوراً واحداً على الأقل.') };
   if (rolesClash(roles)) return { problem: say('System manager must be the only role, and finance cannot be combined with administration.', 'يجب أن يكون دور مدير النظام منفرداً، ولا يجوز الجمع بين المالية والإدارة.') };
@@ -94,7 +95,7 @@ export async function inviteStaff(langIn: string, _: FormState, d: FormData): Pr
   const errors: Record<string, string> = {};
   if (name.length < 2) errors.name = say('Enter the full name.', 'أدخل الاسم الكامل.');
   if (!isEmail(email)) errors.email = say('Enter an email address such as name@example.com.', 'أدخل بريداً إلكترونياً مثل name@example.com.');
-  const picked = readRoles(d, lang);
+  const picked = readRoles(d, lang, me.full);
   if ('problem' in picked) errors.roles = picked.problem;
   if ('problem' in picked || Object.keys(errors).length) return { errors };
   const id = randomUUID();
@@ -103,12 +104,11 @@ export async function inviteStaff(langIn: string, _: FormState, d: FormData): Pr
     if (!added) return null;
     await tx.insert(staffMembers).values({ userId: id, roles: picked.roles });
     await audit({ actorId: me.user.id, action: 'staff.invited', subjectId: id, detail: { roles: picked.roles } }, tx);
-    return issueToken(id, 'staff_invite', tx);
+    return newCode('staff_invite', id, tx);
   });
   if (!token) return { errors: { email: say('This address already has an account.', 'لهذا البريد حساب بالفعل.') } };
-  const sent = await sendMail('invite', { email, name, language }, `/staff/accept?token=${token}`);
   revalidatePath(`/${lang}/staff/people`);
-  return { ok: sent, message: sent ? say('Invitation sent.', 'أُرسلت الدعوة.') : say('The account was made, but the email could not be sent. Try "Send a new invitation" in the list.', 'أُنشئ الحساب، لكن تعذّر إرسال البريد. جرّب «إرسال دعوة جديدة» من القائمة.') };
+  return { ok: true, message: say('Account made. Send them this link.', 'أُنشئ الحساب. أرسل إليه هذا الرابط.'), link: await handOver('staff_invite', { id, email, name, language }, token) };
 }
 
 export async function changeStaff(langIn: string, userId: string, _: FormState, d: FormData): Promise<FormState> {
@@ -117,12 +117,17 @@ export async function changeStaff(langIn: string, userId: string, _: FormState, 
   if (userId === me.user.id) return { message: say('You cannot change your own access. Ask another system manager.', 'لا يمكنك تغيير صلاحياتك بنفسك. اطلب ذلك من مدير نظام آخر.') };
   const [u] = await db().select().from(users).where(and(eq(users.id, userId), eq(users.kind, 'staff')));
   if (!u) return { message: say('This person was not found.', 'لم يُعثر على هذا الشخص.') };
+  const [their] = await db().select({ roles: staffMembers.roles }).from(staffMembers).where(eq(staffMembers.userId, u.id));
+  if (isFull(their?.roles ?? []) && !me.full) {
+    await audit({ actorId: me.user.id, action: 'access.refused', subjectId: u.id, detail: { area: 'full access account' } });
+    return { message: say('This account has full access. Only someone else with full access can change it.', 'لهذا الحساب صلاحية كاملة، ولا يغيّره إلا شخص آخر يملكها.') };
+  }
   const action = field(d, 'do');
   const log = (name: string, detail?: Record<string, unknown>) => ({ actorId: me.user.id, action: name, subjectId: u.id, detail });
-  let message = say('Saved.', 'تم الحفظ.');
+  let message = say('Saved.', 'تم الحفظ.'); let link: SharedLink | undefined;
 
   if (action === 'roles') {
-    const picked = readRoles(d, lang);
+    const picked = readRoles(d, lang, me.full);
     if ('problem' in picked) return { message: picked.problem };
     await db().transaction(async (tx) => {
       await tx.update(staffMembers).set({ roles: picked.roles }).where(eq(staffMembers.userId, u.id));
@@ -146,14 +151,32 @@ export async function changeStaff(langIn: string, userId: string, _: FormState, 
       await audit(log('staff.two_step_reset'), tx);
     });
     message = say('They will set up a new phone the next time they sign in.', 'سيربط هاتفاً جديداً عند الدخول التالي.');
-  } else if (action === 'invite' && !u.emailVerified && !u.disabledAt) {
-    const sent = await sendMail('invite', u, `/staff/accept?token=${await issueToken(u.id, 'staff_invite')}`);
-    await audit(log('staff.invited_again'));
-    if (!sent) return { message: say('The email could not be sent. Check the mail settings.', 'تعذّر إرسال البريد. راجع إعدادات البريد.') };
-    message = say('Invitation sent.', 'أُرسلت الدعوة.');
+  } else if ((action === 'invite' && !u.emailVerified && !u.disabledAt) || (action === 'reset' && u.emailVerified && !u.disabledAt)) {
+    const kind = action === 'invite' ? 'staff_invite' as const : 'staff_reset' as const;
+    const made = await db().transaction(async (tx) => { await audit(log(action === 'invite' ? 'staff.invited_again' : 'password.link_made'), tx); return newCode(kind, u.id, tx); });
+    link = await handOver(kind, u, made);
+    message = say('The link is ready. Any earlier link has stopped working.', 'الرابط جاهز. توقفت أي روابط سابقة عن العمل.');
   } else return { message: say('Nothing was changed.', 'لم يتغير شيء.') };
   revalidatePath(`/${lang}/staff/people`);
-  return { ok: true, message };
+  return { ok: true, message, link };
+}
+
+/** Lets the first system manager take every role, once, while nobody else has full access. After that only a full account can give it. */
+export async function takeFullAccess(langIn: string, _: FormState): Promise<FormState> {
+  const lang = asLang(langIn); const say = words(lang);
+  const me = await requireStaff(lang, ['system']);
+  if (me.full) redirect(`/${lang}/staff`);
+  const given = await db().transaction(async (tx) => {
+    await tx.select({ id: staffMembers.userId }).from(staffMembers).for('update'); // Two people asking at once: only the first gets it.
+    const [other] = await tx.select({ id: users.id }).from(staffMembers).innerJoin(users, eq(users.id, staffMembers.userId))
+      .where(and(arrayContains(staffMembers.roles, [...staffRole.enumValues]), isNull(users.disabledAt))).limit(1);
+    if (other) return false;
+    await tx.update(staffMembers).set({ roles: [...staffRole.enumValues] }).where(eq(staffMembers.userId, me.user.id));
+    await audit({ actorId: me.user.id, action: 'staff.full_access_taken', subjectId: me.user.id }, tx);
+    return true;
+  });
+  if (!given) return { message: say('Someone already has full access. Ask them to give it to you.', 'يوجد شخص لديه صلاحية كاملة بالفعل. اطلب منه منحك إياها.') };
+  redirect(`/${lang}/staff?done=full`);
 }
 
 export async function setEnquiryStatus(langIn: string, id: string, _: FormState, d: FormData): Promise<FormState> {

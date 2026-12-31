@@ -1,0 +1,994 @@
+{
+ "menu": [
+  {
+   "en": "Private CPD accreditation from the United Kingdom",
+   "ar": "اعتماد خاص للتطوير المهني المستمر من المملكة المتحدة"
+  },
+  {
+   "en": "Quick links",
+   "ar": "روابط سريعة"
+  },
+  {
+   "en": "Verify",
+   "ar": "التحقق من اعتماد"
+  },
+  {
+   "en": "Provider directory",
+   "ar": "دليل المزوّدين"
+  },
+  {
+   "en": "My account",
+   "ar": "حسابي"
+  },
+  {
+   "en": "We review educational design, delivery and assessment quality. Someone independent of that review makes the decision.",
+   "ar": "نقيّم التصميم التعليمي وترتيبات التنفيذ وجودة التقييم، ثم يصدر القرار عن شخص مستقل عن التقييم."
+  },
+  {
+   "en": "Registered office:",
+   "ar": "المكتب المسجل:"
+  },
+  {
+   "en": "Our accreditation is private and voluntary. It is not recognition by the UK government, Ofqual, UKAS or a professional regulator.",
+   "ar": "اعتمادنا خاص وطوعي، وليس اعترافاً من الحكومة البريطانية أو Ofqual أو UKAS أو أي جهة تنظيمية مهنية."
+  }
+ ],
+ "home": [
+  {
+   "en": "International CPD | Private CPD accreditation from the UK",
+   "ar": "International CPD | اعتماد خاص للتطوير المهني المستمر من بريطانيا"
+  },
+  {
+   "en": "Evidence-led accreditation for courses, conferences, professional programmes and learning platforms, with independent human decisions.",
+   "ar": "اعتماد قائم على الأدلة للدورات والمؤتمرات والبرامج المهنية ومنصات التعلّم، بقرارات بشرية مستقلة."
+  },
+  {
+   "en": "Pause motion",
+   "ar": "إيقاف الحركة"
+  },
+  {
+   "en": "Play motion",
+   "ar": "تشغيل الحركة"
+  },
+  {
+   "en": "More than a badge. A complete accreditation partnership.",
+   "ar": "أكثر من شارة. شراكة اعتماد متكاملة."
+  },
+  {
+   "en": "International CPD accredits courses, events, professional programmes and learning platforms. We look at the evidence behind your training, and an independent person makes the decision.",
+   "ar": "تعتمد International CPD الدورات والفعاليات والبرامج المهنية ومنصات التعلّم. نراجع الأدلة التي يقوم عليها تدريبك، ويتخذ القرار شخص مستقل."
+  },
+  {
+   "en": "Request a quotation",
+   "ar": "اطلب عرض سعر"
+  },
+  {
+   "en": "Find your category",
+   "ar": "اعثر على فئتك"
+  },
+  {
+   "en": "Seen our mark on a course?",
+   "ar": "رأيت علامتنا على دورة؟"
+  },
+  {
+   "en": "Enter its reference to see what was accredited and whether it is still current.",
+   "ar": "أدخل رقمها المرجعي لترى ما الذي تم اعتماده وهل ما زال سارياً."
+  },
+  {
+   "en": "Advice for learners and employers",
+   "ar": "إرشادات للمتعلمين وأصحاب العمل"
+  },
+  {
+   "en": "What would you like accredited?",
+   "ar": "ما الذي تريد اعتماده؟"
+  },
+  {
+   "en": "There are nine categories, each with its own standard. You can combine different categories in one application package.",
+   "ar": "لدينا تسع فئات، ولكل فئة معيارها الخاص. ويمكنك الجمع بين فئات مختلفة في باقة واحدة."
+  },
+  {
+   "en": "The person who assesses never decides",
+   "ar": "من يقيّم لا يقرّر"
+  },
+  {
+   "en": "Your application passes through separate hands, so neither sales nor the assessor can approve it alone. Paying a fee does not buy approval.",
+   "ar": "يمر طلبك بأشخاص مختلفين، فلا يستطيع فريق المبيعات ولا المقيّم الموافقة عليه منفرداً. ودفع الرسوم لا يشتري الموافقة."
+  },
+  {
+   "en": "How it works in detail",
+   "ar": "تفاصيل آلية العمل"
+  },
+  {
+   "en": "What the public record shows",
+   "ar": "ماذا يعرض السجل العام"
+  },
+  {
+   "en": "Accreditation covers one named activity, not everything a provider does. The record spells out exactly where it starts and ends.",
+   "ar": "يغطي الاعتماد نشاطاً واحداً محدداً بالاسم، لا كل ما تقدمه الجهة. ويوضح السجل حدوده بدقة."
+  },
+  {
+   "en": "If an accreditation expires, is suspended or is withdrawn, the record says so. It never lists applications that are still being assessed.",
+   "ar": "إذا انتهى الاعتماد أو عُلّق أو سُحب، فسيظهر ذلك في السجل. ولا يعرض السجل أبداً طلبات ما زالت قيد التقييم."
+  },
+  {
+   "en": "Verify an accreditation",
+   "ar": "تحقّق من اعتماد"
+  },
+  {
+   "en": "Each record tells you",
+   "ar": "يخبرك كل سجل بما يلي"
+  },
+  {
+   "en": "Reference",
+   "ar": "الرقم المرجعي"
+  },
+  {
+   "en": "One number for each accredited activity",
+   "ar": "رقم واحد لكل نشاط معتمد"
+  },
+  {
+   "en": "Provider",
+   "ar": "الجهة المقدِّمة"
+  },
+  {
+   "en": "The organisation that holds the accreditation",
+   "ar": "المؤسسة الحاصلة على الاعتماد"
+  },
+  {
+   "en": "Activity",
+   "ar": "النشاط"
+  },
+  {
+   "en": "The exact title and how it is delivered",
+   "ar": "العنوان الدقيق وطريقة التقديم"
+  },
+  {
+   "en": "CPD hours",
+   "ar": "ساعات CPD"
+  },
+  {
+   "en": "The most a participant can claim",
+   "ar": "الحد الأقصى الذي يمكن للمشارك احتسابه"
+  },
+  {
+   "en": "Dates",
+   "ar": "التواريخ"
+  },
+  {
+   "en": "When it was issued and when it ends",
+   "ar": "تاريخ الإصدار وتاريخ الانتهاء"
+  },
+  {
+   "en": "Status",
+   "ar": "الحالة"
+  },
+  {
+   "en": "Current, expired, suspended or withdrawn",
+   "ar": "سارٍ أو منتهٍ أو معلّق أو مسحوب"
+  },
+  {
+   "en": "What your organisation gains",
+   "ar": "ما الذي تكسبه مؤسستك"
+  },
+  {
+   "en": "An external review you can show, and guidance that helps before the decision as well as after it.",
+   "ar": "مراجعة خارجية يمكنك عرضها، وإرشادات تفيدك قبل القرار وبعده."
+  },
+  {
+   "en": "All benefits",
+   "ar": "جميع المزايا"
+  },
+  {
+   "en": "Certification for trainers",
+   "ar": "اعتماد المدربين"
+  },
+  {
+   "en": "A separate, personal award for people who teach. It recognises your own competence and does not accredit your courses.",
+   "ar": "شهادة شخصية منفصلة لمن يمارسون التدريب. تعترف بكفاءتك أنت، ولا تعتمد دوراتك."
+  },
+  {
+   "en": "Compare the two routes",
+   "ar": "قارن بين المسارين"
+  },
+  {
+   "en": "You already have trainer training",
+   "ar": "لديك تدريب مدربين سابق"
+  },
+  {
+   "en": "Show your Training of Trainers evidence, take an online exam and demonstrate your teaching.",
+   "ar": "قدّم إثبات حصولك على تدريب المدربين (TOT)، واجتز اختباراً عبر الإنترنت، وأثبت أداءك التدريبي."
+  },
+  {
+   "en": "You want to train with us",
+   "ar": "تريد التدرّب معنا"
+  },
+  {
+   "en": "Attend our trainer development programme, submit an assignment and demonstrate your teaching.",
+   "ar": "احضر برنامجنا لتطوير المدربين، وقدّم مهمة تطبيقية، وأثبت أداءك التدريبي."
+  },
+  {
+   "en": "Questions people ask first",
+   "ar": "أول ما يسأل عنه الناس"
+  },
+  {
+   "en": "All questions and answers",
+   "ar": "جميع الأسئلة والأجوبة"
+  }
+ ],
+ "about": [
+  {
+   "en": "About International CPD",
+   "ar": "عن International CPD"
+  },
+  {
+   "en": "We are a private UK company that accredits professional learning on the strength of its evidence.",
+   "ar": "شركة بريطانية خاصة تعتمد التعلّم المهني بناءً على قوة أدلته."
+  },
+  {
+   "en": "Why we work this way",
+   "ar": "لماذا نعمل بهذه الطريقة"
+  },
+  {
+   "en": "A logo on a certificate should mean that somebody checked. We ask what learners are meant to gain, how they are taught, how learning is assessed and how attendance is proved.",
+   "ar": "ينبغي أن يعني الشعار على الشهادة أن أحداً تحقق فعلاً. لذلك نسأل: ماذا سيكتسب المتعلمون؟ وكيف يُدرَّسون؟ وكيف يُقيَّم تعلّمهم؟ وكيف يُثبت حضورهم؟"
+  },
+  {
+   "en": "We then publish what was approved, in terms narrow enough to be true.",
+   "ar": "ثم ننشر ما تمت الموافقة عليه بعبارات محددة بما يكفي لتكون صحيحة."
+  },
+  {
+   "en": "How we stay impartial",
+   "ar": "كيف نحافظ على الحياد"
+  },
+  {
+   "en": "Commercial interests must not influence technical outcomes, so the roles are kept apart.",
+   "ar": "يجب ألا تؤثر المصالح التجارية في النتائج الفنية، لذلك نفصل بين الأدوار."
+  },
+  {
+   "en": "Administrators",
+   "ar": "الإداريون"
+  },
+  {
+   "en": "Check that applications are complete. They do not judge them.",
+   "ar": "يتأكدون من اكتمال الطلبات ولا يحكمون عليها."
+  },
+  {
+   "en": "Assessors",
+   "ar": "المقيّمون"
+  },
+  {
+   "en": "Declare any conflict of interest, review the evidence and make a recommendation.",
+   "ar": "يفصحون عن أي تضارب مصالح، ويراجعون الأدلة، ويقدمون توصية."
+  },
+  {
+   "en": "Decision-makers",
+   "ar": "أصحاب القرار"
+  },
+  {
+   "en": "Approve or refuse, and never decide on an assessment they carried out.",
+   "ar": "يوافقون أو يرفضون، ولا يقررون أبداً بشأن تقييم أجروه بأنفسهم."
+  },
+  {
+   "en": "Appeal reviewers",
+   "ar": "مراجعو التظلّمات"
+  },
+  {
+   "en": "Look again at a disputed decision, having played no part in it.",
+   "ar": "يعيدون النظر في القرار محل الخلاف من دون أن يكونوا قد شاركوا فيه."
+  },
+  {
+   "en": "Sales staff",
+   "ar": "فريق المبيعات"
+  },
+  {
+   "en": "Explain the service. They cannot promise or influence approval.",
+   "ar": "يشرحون الخدمة، ولا يمكنهم الوعد بالموافقة أو التأثير فيها."
+  },
+  {
+   "en": "What our accreditation is not",
+   "ar": "ما ليس عليه اعتمادنا"
+  },
+  {
+   "en": "It is not a government licence, a regulated qualification, a university award or a licence to practise. It is not UKAS or Ofqual recognition. A professional body or employer may set its own rules on which CPD it accepts, so check with yours.",
+   "ar": "ليس ترخيصاً حكومياً ولا مؤهلاً منظَّماً ولا شهادة جامعية ولا ترخيص مزاولة، وليس اعترافاً من UKAS أو Ofqual. وقد تضع الهيئة المهنية أو جهة العمل قواعدها الخاصة لقبول CPD، فتحقق منها."
+  },
+  {
+   "en": "Company details",
+   "ar": "بيانات الشركة"
+  },
+  {
+   "en": "Registered name",
+   "ar": "الاسم المسجل"
+  },
+  {
+   "en": "Company number",
+   "ar": "رقم الشركة"
+  },
+  {
+   "en": "Registered in",
+   "ar": "مكان التسجيل"
+  },
+  {
+   "en": "England and Wales",
+   "ar": "إنجلترا وويلز"
+  },
+  {
+   "en": "Incorporated",
+   "ar": "تاريخ التأسيس"
+  },
+  {
+   "en": "12 December 2024",
+   "ar": "12 ديسمبر 2024"
+  },
+  {
+   "en": "Registered office",
+   "ar": "المكتب المسجل"
+  }
+ ],
+ "accreditation": [
+  {
+   "en": "Nine accreditation categories",
+   "ar": "فئات الاعتماد التسع"
+  },
+  {
+   "en": "Pick the category that matches how people learn with you. Each has its own standard and its own list of evidence.",
+   "ar": "اختر الفئة التي تناسب طريقة التعلّم لديك. لكل فئة معيارها وقائمة أدلتها الخاصة."
+  },
+  {
+   "en": "For individuals",
+   "ar": "للأفراد"
+  },
+  {
+   "en": "Trainer certification",
+   "ar": "اعتماد المدربين"
+  },
+  {
+   "en": "A personal award that is separate from the nine categories. It does not accredit courses.",
+   "ar": "شهادة شخصية مستقلة عن الفئات التسع، ولا تعتمد الدورات."
+  }
+ ],
+ "benefits": [
+  {
+   "en": "What accreditation gives you",
+   "ar": "ماذا يمنحك الاعتماد"
+  },
+  {
+   "en": "Practical help with credibility, visibility and the quality of your training. No promises about sales.",
+   "ar": "فائدة عملية في المصداقية والظهور وجودة التدريب، من دون وعود بشأن المبيعات."
+  }
+ ],
+ "contact": [
+  {
+   "en": "Contact us",
+   "ar": "تواصل معنا"
+  },
+  {
+   "en": "Ask for a quotation, put a question to us or report a problem. English and Arabic are both welcome.",
+   "ar": "اطلب عرض سعر أو اطرح سؤالاً أو أبلغ عن مشكلة، بالعربية أو الإنجليزية."
+  },
+  {
+   "en": "For a useful quotation",
+   "ar": "للحصول على عرض سعر دقيق"
+  },
+  {
+   "en": "Tell us how many activities you have and their categories",
+   "ar": "أخبرنا بعدد الأنشطة وفئاتها"
+  },
+  {
+   "en": "Say where and in which language you deliver them",
+   "ar": "اذكر أين تقدّمها وبأي لغة"
+  },
+  {
+   "en": "Mention any date you are working towards",
+   "ar": "اذكر أي موعد تعمل على أساسه"
+  },
+  {
+   "en": "Not sure of the category? Leave it blank and describe the activity",
+   "ar": "لست متأكداً من الفئة؟ اتركها فارغة وصف النشاط"
+  },
+  {
+   "en": "Compare the nine categories",
+   "ar": "قارن بين الفئات التسع"
+  },
+  {
+   "en": "What happens next",
+   "ar": "ما الذي يحدث بعد ذلك"
+  },
+  {
+   "en": "We read your message and may ask for a missing detail",
+   "ar": "نقرأ رسالتك وقد نسألك عن تفصيل ناقص"
+  },
+  {
+   "en": "For a quotation, we confirm the activities and categories with you",
+   "ar": "لعرض السعر، نؤكد معك الأنشطة والفئات"
+  },
+  {
+   "en": "You receive a written quotation and decide whether to go ahead",
+   "ar": "تتلقى عرضاً مكتوباً ثم تقرر هل تتابع"
+  },
+  {
+   "en": "Other ways to reach us",
+   "ar": "طرق أخرى للتواصل"
+  }
+ ],
+ "faq": [
+  {
+   "en": "Questions and answers",
+   "ar": "أسئلة وأجوبة"
+  },
+  {
+   "en": "Straight answers on what accreditation covers, how decisions are made and what happens afterwards.",
+   "ar": "إجابات مباشرة عمّا يغطيه الاعتماد وكيف تُتخذ القرارات وما الذي يحدث بعدها."
+  },
+  {
+   "en": "Something else?",
+   "ar": "لديك سؤال آخر؟"
+  },
+  {
+   "en": "Write to us in English or Arabic.",
+   "ar": "راسلنا بالعربية أو الإنجليزية."
+  },
+  {
+   "en": "Ask a question",
+   "ar": "اطرح سؤالاً"
+  }
+ ],
+ "how-it-works": [
+  {
+   "en": "How accreditation works",
+   "ar": "كيف يعمل الاعتماد"
+  },
+  {
+   "en": "Four stages, each handled by a different role, from your first enquiry to a decision anyone can check.",
+   "ar": "أربع مراحل يتولى كلاً منها دور مختلف، من استفسارك الأول إلى قرار يمكن لأي شخص التحقق منه."
+  },
+  {
+   "en": "Possible decisions",
+   "ar": "القرارات الممكنة"
+  },
+  {
+   "en": "You receive the decision in writing. If it is not an approval, we tell you why.",
+   "ar": "تتلقى القرار كتابةً، وإذا لم يكن بالموافقة نوضح لك الأسباب."
+  },
+  {
+   "en": "How to appeal",
+   "ar": "كيفية التظلّم"
+  },
+  {
+   "en": "Approved",
+   "ar": "موافقة"
+  },
+  {
+   "en": "The activity met the criteria. A certificate and a public record follow once the case is complete.",
+   "ar": "استوفى النشاط المعايير. وتصدر الشهادة والسجل العام بعد اكتمال الملف."
+  },
+  {
+   "en": "Corrections needed",
+   "ar": "تصحيحات مطلوبة"
+  },
+  {
+   "en": "You put specific points right and we check them. The activity is not accredited yet.",
+   "ar": "تصحح نقاطاً محددة ثم نتحقق منها. ولا يكون النشاط معتمداً بعد."
+  },
+  {
+   "en": "Deferred",
+   "ar": "مؤجل"
+  },
+  {
+   "en": "We need more evidence or a specialist opinion before deciding.",
+   "ar": "نحتاج إلى أدلة إضافية أو رأي متخصص قبل اتخاذ القرار."
+  },
+  {
+   "en": "Refused",
+   "ar": "رفض"
+  },
+  {
+   "en": "The activity did not meet the criteria. You can appeal if you have grounds.",
+   "ar": "لم يستوفِ النشاط المعايير. ويمكنك التظلّم إذا توفرت أسبابه."
+  },
+  {
+   "en": "Fees and payment",
+   "ar": "الرسوم والدفع"
+  },
+  {
+   "en": "You see every charge in writing before you commit.",
+   "ar": "تطلع على جميع الرسوم كتابةً قبل أي التزام."
+  },
+  {
+   "en": "What your quotation says",
+   "ar": "ما يتضمنه عرض السعر"
+  },
+  {
+   "en": "The activities covered, the price and currency, any tax, what is included, payment dates and how long the offer stands.",
+   "ar": "الأنشطة المشمولة والسعر والعملة وأي ضريبة وما يشمله العرض ومواعيد الدفع ومدة سريانه."
+  },
+  {
+   "en": "What you pay for",
+   "ar": "مقابل ماذا تدفع"
+  },
+  {
+   "en": "An independent assessment. Paying does not guarantee approval.",
+   "ar": "تقييم مستقل. والدفع لا يضمن الموافقة."
+  },
+  {
+   "en": "Extra work",
+   "ar": "الأعمال الإضافية"
+  },
+  {
+   "en": "Anything beyond the agreed scope is quoted first and starts only when you accept.",
+   "ar": "أي عمل خارج النطاق المتفق عليه يُسعَّر أولاً ولا يبدأ إلا بعد موافقتك."
+  },
+  {
+   "en": "If you cancel",
+   "ar": "إذا ألغيت الطلب"
+  },
+  {
+   "en": "Write to us. A refund depends on your agreement, the work already done and your legal rights. Cancelling does not count against you.",
+   "ar": "راسلنا كتابةً. يعتمد الاسترداد على اتفاقيتك والعمل المنجز وحقوقك القانونية. ولا يُحسب الإلغاء ضدك."
+  },
+  {
+   "en": "While you are accredited",
+   "ar": "خلال مدة الاعتماد"
+  },
+  {
+   "en": "Tell us before you change outcomes, content, trainers, duration, assessment or delivery in a significant way. We may sample your evidence, and we follow up complaints and misleading claims.",
+   "ar": "أخبرنا قبل أي تغيير جوهري في المخرجات أو المحتوى أو المدربين أو المدة أو التقييم أو التقديم. وقد نراجع عينات من أدلتك، ونتابع الشكاوى والادعاءات المضللة."
+  },
+  {
+   "en": "When the term ends",
+   "ar": "عند انتهاء المدة"
+  },
+  {
+   "en": "Renewal needs up-to-date evidence and a new decision. If the accreditation lapses, the public record shows it as expired and you stop using the mark for that activity.",
+   "ar": "يتطلب التجديد أدلة محدّثة وقراراً جديداً. وإذا انتهى الاعتماد يظهر ذلك في السجل العام، وتتوقف عن استخدام العلامة لذلك النشاط."
+  },
+  {
+   "en": "More about life after accreditation",
+   "ar": "المزيد عمّا بعد الاعتماد"
+  },
+  {
+   "en": "Who can apply",
+   "ar": "من يمكنه التقديم"
+  }
+ ],
+ "providers": [
+  {
+   "en": "Provider directory",
+   "ar": "دليل المزوّدين"
+  },
+  {
+   "en": "Organisations with accredited activities that have agreed to be listed.",
+   "ar": "مؤسسات لديها أنشطة معتمدة ووافقت على إدراجها."
+  },
+  {
+   "en": "The directory is not available right now. Please try again in a few minutes.",
+   "ar": "الدليل غير متاح الآن. يرجى المحاولة بعد دقائق."
+  },
+  {
+   "en": "No providers are listed yet",
+   "ar": "لا يوجد مزوّدون مدرجون بعد"
+  },
+  {
+   "en": "Names appear here once an accreditation has been decided and the provider agrees to be listed. Applications in progress are never shown.",
+   "ar": "تظهر الأسماء هنا بعد صدور قرار الاعتماد وموافقة المزوّد على إدراجه. ولا تُعرض الطلبات قيد المعالجة أبداً."
+  },
+  {
+   "en": "Check a reference instead",
+   "ar": "تحقّق من رقم مرجعي"
+  }
+ ],
+ "readiness": [
+  {
+   "en": "Evidence checklist",
+   "ar": "قائمة الأدلة المطلوبة"
+  },
+  {
+   "en": "Choose a category and tick off what you already have before you apply.",
+   "ar": "اختر الفئة وحدد ما لديك بالفعل قبل التقديم."
+  }
+ ],
+ "resources": [
+  {
+   "en": "CPD hours and resources",
+   "ar": "ساعات CPD والموارد"
+  },
+  {
+   "en": "Work out your learning hours, prepare your evidence and describe your accreditation correctly.",
+   "ar": "احسب ساعات التعلّم، وجهّز أدلتك، وصف اعتمادك بشكل صحيح."
+  },
+  {
+   "en": "CPD hours calculator",
+   "ar": "حاسبة ساعات CPD"
+  },
+  {
+   "en": "One CPD hour is 60 minutes of structured learning. Add up the minutes first. Only the final total is rounded, down to the nearest quarter of an hour.",
+   "ar": "ساعة CPD الواحدة هي 60 دقيقة من التعلّم المنظم. اجمع الدقائق أولاً، ثم يُقرَّب المجموع النهائي وحده إلى أقرب ربع ساعة أدنى."
+  },
+  {
+   "en": "Evidence checklists",
+   "ar": "قوائم الأدلة"
+  },
+  {
+   "en": "One for each category. Tick items off on screen or print the list.",
+   "ar": "قائمة لكل فئة. حدد البنود على الشاشة أو اطبع القائمة."
+  },
+  {
+   "en": "Describing your accreditation",
+   "ar": "كيف تصف اعتمادك"
+  },
+  {
+   "en": "Name the activity, not the whole organisation, and keep the details identical to the public record. A safe pattern is:",
+   "ar": "اذكر النشاط لا المؤسسة كلها، واجعل التفاصيل مطابقة للسجل العام. وهذه صيغة آمنة:"
+  },
+  {
+   "en": "[Activity name] is accredited by International CPD for [approved number] CPD hours. Reference [number], valid until [date].",
+   "ar": "[اسم النشاط] معتمد من International CPD بعدد [العدد المعتمد] ساعة CPD. الرقم المرجعي [الرقم]، سارٍ حتى [التاريخ]."
+  },
+  {
+   "en": "Claims to avoid",
+   "ar": "ادعاءات ينبغي تجنّبها"
+  },
+  {
+   "en": "That all your courses are accredited when only some are",
+   "ar": "أن جميع دوراتك معتمدة بينما المعتمد بعضها فقط"
+  },
+  {
+   "en": "That the UK government, Ofqual or UKAS has approved you",
+   "ar": "أن الحكومة البريطانية أو Ofqual أو UKAS وافقت عليك"
+  },
+  {
+   "en": "That your certificate is recognised everywhere or guarantees a job",
+   "ar": "أن شهادتك معترف بها في كل مكان أو تضمن وظيفة"
+  },
+  {
+   "en": "That you are accredited while your application is still being assessed",
+   "ar": "أنك معتمد بينما طلبك ما زال قيد التقييم"
+  },
+  {
+   "en": "That attendance alone proves someone is competent",
+   "ar": "أن الحضور وحده يثبت كفاءة الشخص"
+  },
+  {
+   "en": "Terms we use",
+   "ar": "المصطلحات التي نستخدمها"
+  },
+  {
+   "en": "Continuing professional development: learning that keeps your professional knowledge and skills up to date.",
+   "ar": "التطوير المهني المستمر: التعلّم الذي يبقي معارفك ومهاراتك المهنية محدّثة."
+  },
+  {
+   "en": "Accreditation",
+   "ar": "الاعتماد"
+  },
+  {
+   "en": "Our private approval of one identified activity against our standard.",
+   "ar": "موافقتنا الخاصة على نشاط محدد وفق معيارنا."
+  },
+  {
+   "en": "Provider",
+   "ar": "المزوّد"
+  },
+  {
+   "en": "The organisation responsible for the activity.",
+   "ar": "المؤسسة المسؤولة عن النشاط."
+  },
+  {
+   "en": "Trainer certification",
+   "ar": "اعتماد المدرب"
+  },
+  {
+   "en": "A personal award for an individual. It does not cover courses.",
+   "ar": "شهادة شخصية للفرد، ولا تشمل الدورات."
+  },
+  {
+   "en": "Regulated qualification",
+   "ar": "المؤهل المنظَّم"
+  },
+  {
+   "en": "A qualification recognised within a legal framework. CPD accreditation is something different.",
+   "ar": "مؤهل معترف به ضمن إطار قانوني، وهو يختلف عن اعتماد CPD."
+  }
+ ],
+ "trainer-certification": [
+  {
+   "en": "Trainer certification",
+   "ar": "اعتماد المدربين"
+  },
+  {
+   "en": "A personal award for people who teach, based on what you know and how you perform in front of learners.",
+   "ar": "شهادة شخصية لمن يمارسون التدريب، تقوم على معرفتك وأدائك أمام المتعلمين."
+  },
+  {
+   "en": "Ethical and inclusive practice",
+   "ar": "ممارسة أخلاقية وشاملة للجميع"
+  },
+  {
+   "en": "Finding out what learners need",
+   "ar": "تحديد احتياجات المتعلمين"
+  },
+  {
+   "en": "Writing outcomes that can be measured",
+   "ar": "صياغة مخرجات قابلة للقياس"
+  },
+  {
+   "en": "Session design for adult learners",
+   "ar": "تصميم جلسات لتعليم الكبار"
+  },
+  {
+   "en": "Clear communication",
+   "ar": "التواصل الواضح"
+  },
+  {
+   "en": "Engaging and guiding a group",
+   "ar": "إشراك المجموعة وتوجيهها"
+  },
+  {
+   "en": "Assessment and feedback",
+   "ar": "التقييم والتغذية الراجعة"
+  },
+  {
+   "en": "Improving through reflection",
+   "ar": "التحسّن من خلال التأمل"
+  },
+  {
+   "en": "Two routes to the same standard",
+   "ar": "مساران إلى المعيار نفسه"
+  },
+  {
+   "en": "Your starting point decides the route. The final criteria are the same for both.",
+   "ar": "تحدد نقطة انطلاقك المسار المناسب، والمعايير النهائية واحدة في الحالتين."
+  },
+  {
+   "en": "Route A: you have completed a Training of Trainers course",
+   "ar": "المسار أ: أكملت دورة تدريب مدربين (TOT)"
+  },
+  {
+   "en": "Submit proof of the course: provider, dates, syllabus and hours",
+   "ar": "قدّم إثبات الدورة: الجهة والتواريخ والمنهج والساعات"
+  },
+  {
+   "en": "Study our learning material and take the online exam",
+   "ar": "ادرس مادتنا التعليمية واجتز الاختبار عبر الإنترنت"
+  },
+  {
+   "en": "Show your teaching in a recording, a live observation or a verified portfolio",
+   "ar": "أثبت أداءك التدريبي بتسجيل أو ملاحظة مباشرة أو ملف أعمال موثّق"
+  },
+  {
+   "en": "Route B: you want to train with International CPD",
+   "ar": "المسار ب: تريد التدرّب مع International CPD"
+  },
+  {
+   "en": "Attend the trainer development programme",
+   "ar": "احضر برنامج تطوير المدربين"
+  },
+  {
+   "en": "Submit a session plan and a learner assessment of your own",
+   "ar": "قدّم خطة جلسة وأداة تقييم للمتعلمين من إعدادك"
+  },
+  {
+   "en": "Teach an observed session",
+   "ar": "قدّم جلسة تدريبية تحت الملاحظة"
+  },
+  {
+   "en": "Contact us to ask when the next programme runs.",
+   "ar": "تواصل معنا لمعرفة موعد البرنامج القادم."
+  },
+  {
+   "en": "What you need to demonstrate",
+   "ar": "ما الذي عليك إثباته"
+  },
+  {
+   "en": "Attendance or an exam result is not enough by itself. A reviewer looks at your practice, and an independent person makes the decision.",
+   "ar": "لا يكفي الحضور أو نتيجة الاختبار وحدهما. ينظر مراجع في أدائك، ويتخذ القرار شخص مستقل."
+  },
+  {
+   "en": "What the award lets you say",
+   "ar": "ماذا يتيح لك الاعتماد"
+  },
+  {
+   "en": "That you hold a current International CPD trainer certification, which anyone can check by its reference.",
+   "ar": "أنك حاصل على اعتماد مدرب سارٍ من International CPD، ويمكن لأي شخص التحقق منه برقمه المرجعي."
+  },
+  {
+   "en": "What it does not do",
+   "ar": "ما الذي لا يمنحه"
+  },
+  {
+   "en": "It does not accredit your courses or let you issue accredited certificates for them. It is not a teaching licence or a regulated qualification.",
+   "ar": "لا يعتمد دوراتك ولا يخوّلك إصدار شهادات معتمدة لها، وليس رخصة تدريس أو مؤهلاً منظَّماً."
+  },
+  {
+   "en": "Not sure which route fits?",
+   "ar": "لست متأكداً من المسار المناسب؟"
+  },
+  {
+   "en": "Tell us about your training background and we will point you to the right one.",
+   "ar": "أخبرنا عن خلفيتك التدريبية وسنرشدك إلى المسار المناسب."
+  },
+  {
+   "en": "Ask about certification",
+   "ar": "اسأل عن الاعتماد"
+  }
+ ],
+ "shared": [
+  {
+   "en": "All categories",
+   "ar": "جميع الفئات"
+  },
+  {
+   "en": "What the accreditation covers",
+   "ar": "ما الذي يغطيه الاعتماد"
+  },
+  {
+   "en": "What it leaves out",
+   "ar": "ما الذي لا يشمله"
+  },
+  {
+   "en": "What assessors look at",
+   "ar": "ما الذي ينظر إليه المقيّمون"
+  },
+  {
+   "en": "Evidence to prepare",
+   "ar": "الأدلة المطلوب تجهيزها"
+  },
+  {
+   "en": "An assessor may ask for more where your activity calls for it.",
+   "ar": "قد يطلب المقيّم أدلة إضافية إذا استدعى نشاطك ذلك."
+  },
+  {
+   "en": "Open this as a checklist",
+   "ar": "افتحها كقائمة تحقق"
+  },
+  {
+   "en": "Before you apply",
+   "ar": "قبل التقديم"
+  },
+  {
+   "en": "Who can apply",
+   "ar": "من يمكنه التقديم"
+  },
+  {
+   "en": "Stages and decisions",
+   "ar": "المراحل والقرارات"
+  },
+  {
+   "en": "Fees and payment",
+   "ar": "الرسوم والدفع"
+  },
+  {
+   "en": "Work out CPD hours",
+   "ar": "احسب ساعات CPD"
+  },
+  {
+   "en": "Is another category closer?",
+   "ar": "هل توجد فئة أقرب إليك؟"
+  },
+  {
+   "en": "Tell us what you want accredited",
+   "ar": "أخبرنا بما تريد اعتماده"
+  },
+  {
+   "en": "Send us the number of activities and their categories. We reply with a written quotation that sets out what it includes. Asking commits you to nothing.",
+   "ar": "أرسل عدد الأنشطة وفئاتها، ونعود إليك بعرض سعر مكتوب يوضح ما يشمله. طلب العرض لا يلزمك بشيء."
+  },
+  {
+   "en": "Request a quotation",
+   "ar": "اطلب عرض سعر"
+  },
+  {
+   "en": "See what evidence you need",
+   "ar": "راجع الأدلة المطلوبة"
+  }
+ ],
+ "verify": [
+  {
+   "en": "Current",
+   "ar": "سارٍ"
+  },
+  {
+   "en": "Expired",
+   "ar": "منتهٍ"
+  },
+  {
+   "en": "Suspended",
+   "ar": "معلّق"
+  },
+  {
+   "en": "Withdrawn",
+   "ar": "مسحوب"
+  },
+  {
+   "en": "You may rely on this record today. Compare the title, provider and dates with what you were shown.",
+   "ar": "يمكنك الاعتماد على هذا السجل اليوم. قارن العنوان والجهة والتواريخ بما عُرض عليك."
+  },
+  {
+   "en": "The accreditation has ended and has not been renewed. Certificates properly issued before that date are not cancelled by it.",
+   "ar": "انتهى الاعتماد ولم يُجدَّد. ولا تُلغى بسبب ذلك الشهادات التي صدرت بشكل صحيح قبل هذا التاريخ."
+  },
+  {
+   "en": "The provider may not describe this activity as currently accredited while it is suspended.",
+   "ar": "لا يجوز للمزوّد وصف هذا النشاط بأنه معتمد حالياً أثناء التعليق."
+  },
+  {
+   "en": "This accreditation was ended by a formal decision. The activity is not currently accredited.",
+   "ar": "أُنهي هذا الاعتماد بقرار رسمي، والنشاط غير معتمد حالياً."
+  },
+  {
+   "en": "Verify an accreditation",
+   "ar": "التحقق من اعتماد"
+  },
+  {
+   "en": "Enter the reference printed next to our mark. You will see what was accredited and its status today.",
+   "ar": "أدخل الرقم المرجعي المطبوع بجانب علامتنا لترى ما الذي تم اعتماده وحالته اليوم."
+  },
+  {
+   "en": "The record confirms the activity, not whether a particular person completed it.",
+   "ar": "يؤكد السجل اعتماد النشاط، ولا يؤكد إكمال شخص معيّن له."
+  },
+  {
+   "en": "Where to find the reference",
+   "ar": "أين تجد الرقم المرجعي"
+  },
+  {
+   "en": "It appears beside the International CPD mark on the provider’s course page, brochure or certificate. If there is no reference, ask the provider for it.",
+   "ar": "يظهر بجانب علامة International CPD في صفحة الدورة لدى المزوّد أو كتيّبها أو الشهادة. وإذا لم تجده فاطلبه من المزوّد."
+  },
+  {
+   "en": "We cannot check records right now",
+   "ar": "لا يمكننا التحقق من السجلات الآن"
+  },
+  {
+   "en": "This says nothing about the accreditation itself. Please try again in a few minutes.",
+   "ar": "لا يعني ذلك شيئاً عن الاعتماد نفسه. يرجى المحاولة بعد دقائق."
+  },
+  {
+   "en": "No record with this reference",
+   "ar": "لا يوجد سجل بهذا الرقم"
+  },
+  {
+   "en": "Check the reference and try again. If it is printed correctly and still not found, tell us so we can look into it.",
+   "ar": "راجع الرقم وحاول مرة أخرى. وإذا كان مطبوعاً بشكل صحيح ولم نجده، فأخبرنا لنتحقق من الأمر."
+  },
+  {
+   "en": "Report a reference",
+   "ar": "أبلغ عن رقم مرجعي"
+  },
+  {
+   "en": "Reference",
+   "ar": "الرقم المرجعي"
+  },
+  {
+   "en": "Provider",
+   "ar": "الجهة المقدِّمة"
+  },
+  {
+   "en": "Category",
+   "ar": "الفئة"
+  },
+  {
+   "en": "Delivery",
+   "ar": "طريقة التقديم"
+  },
+  {
+   "en": "CPD hours",
+   "ar": "ساعات CPD"
+  },
+  {
+   "en": "Issued",
+   "ar": "تاريخ الإصدار"
+  },
+  {
+   "en": "Valid until",
+   "ar": "سارٍ حتى"
+  },
+  {
+   "en": "How to read a record or certificate",
+   "ar": "كيف تقرأ السجل أو الشهادة"
+  },
+  {
+   "en": "Report something that does not match",
+   "ar": "أبلغ عن شيء غير متطابق"
+  }
+ ]
+}

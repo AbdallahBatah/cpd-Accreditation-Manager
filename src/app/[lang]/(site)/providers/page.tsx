@@ -25,7 +25,7 @@ export default async function Page({ params }: PageParams) {
             <p><Link href={`/${lang}/verify`}>{L({ en: 'Check a reference instead', ar: 'تحقّق من رقم مرجعي' })}</Link></p></div></div>}
         {list?.map((p) => <section className="group" key={p.id}>
           <div><h2><bdi>{(lang === 'ar' && p.nameAr) || p.name}</bdi></h2><p className="muted">{p.country}</p></div>
-          <ul>{p.records.map((r) => <li key={r.id}><h3><Link href={`/${lang}/verify/${encodeURIComponent(r.reference)}`}><bdi>{r.title}</bdi></Link></h3><p className="muted"><bdi>{r.reference}</bdi> · {statusText[r.status][lang]}</p></li>)}</ul>
+          <ul>{p.records.map((r) => <li key={r.id}><h3><Link href={`/${lang}/verify/${encodeURIComponent(r.reference)}`}><bdi>{r.title}</bdi></Link></h3><p className="muted"><bdi>{r.reference}</bdi> · {L(statusText[r.status])}</p></li>)}</ul>
         </section>)}
       </div></section>
     </>
