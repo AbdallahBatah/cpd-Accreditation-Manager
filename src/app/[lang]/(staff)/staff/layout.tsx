@@ -12,6 +12,8 @@ import { current } from '@/lib/access';
 import { staffReady } from '@/lib/auth';
 import { words } from '@/lib/form';
 import { asLang } from '@/lib/i18n';
+import { PrintButton } from '@/components/PrintButton';
+import { kickDaily } from '@/lib/jobs';
 import { menuFor } from '@/lib/staff-pages';
 
 export const dynamic = 'force-dynamic';
@@ -23,6 +25,7 @@ export default async function Layout({ children, params }: { children: React.Rea
   const me = await current();
   const inside = me?.user.kind === 'staff' && me.user.twoFactorEnabled;
   const roles = inside ? (await db().select().from(staffMembers).where(eq(staffMembers.userId, me.user.id)))[0]?.roles ?? [] : [];
+  if (inside && ready) kickDaily();
   if (inside && ready) return (
     <div className="panel">
       <aside className="panel-side on-navy">
@@ -35,6 +38,7 @@ export default async function Layout({ children, params }: { children: React.Rea
           <p><b><bdi>{me.user.name}</bdi></b></p>
           <Link href={`/${lang}/staff/security`}>{say('My password', 'كلمة مروري')}</Link>
           <Link href={`/${lang}`} target="_blank">{say('View website', 'عرض الموقع')}</Link>
+          <PrintButton label={say('Print or save as PDF', 'طباعة أو حفظ PDF')} />
           <LangSwitch lang={lang} />
           <form action={signOut.bind(null, lang)}><button className="link-btn">{say('Sign out', 'تسجيل الخروج')}</button></form>
         </header>

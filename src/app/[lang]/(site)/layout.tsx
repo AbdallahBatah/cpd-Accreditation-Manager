@@ -5,6 +5,7 @@ import { checkLinks, footerNav, menu, processLinks } from '@/content/nav';
 import { groups, services } from '@/content/services';
 import { accountsMode } from '@/lib/accounts';
 import { entries } from '@/lib/content';
+import { kickDaily } from '@/lib/jobs';
 import { read } from '@/lib/page';
 import { site } from '@/lib/site';
 
@@ -12,7 +13,7 @@ import { site } from '@/lib/site';
 export const dynamic = 'force-dynamic';
 
 export default async function Layout({ children, params }: { children: React.ReactNode; params: Promise<{ lang: string }> }) {
-  const { lang, ar, L } = await read(params);
+  const { lang, ar, L } = await read(params); kickDaily();
   const categories = services.map(({ slug, name, group }) => ({ slug, name, group: groups[group] }));
   const extra = entries('page').filter((e) => e.inFooter);
   const accounts = (await accountsMode().catch(() => 'closed')) !== 'closed';

@@ -5,6 +5,7 @@ import { memberships, providerFileData, providerFiles, providers, providerSignat
 import { current } from './access';
 import { certificatePdf } from './certificate-pdf';
 import type { Certificate } from './certificates';
+import { designHtml } from './designs';
 import { isFull } from './roles';
 
 /** Whether this person may open things that belong to a provider: full staff, or people in the provider's own account. */
@@ -32,6 +33,7 @@ export async function pdfResponse(list: Certificate[], file: string, sample = fa
     .where(and(eq(providerFiles.kind, 'logo'), eq(providerFiles.providerId, list[0].providerId), eq(providerFiles.approved, true))).limit(1);
   const ids = [...new Set(list.flatMap((c) => c.extras?.signers?.map((s) => s.id) ?? []))];
   const drawn = ids.length ? await db().select({ id: providerSignatures.id, data: providerSignatures.data }).from(providerSignatures).where(and(inArray(providerSignatures.id, ids), eq(providerSignatures.providerId, list[0].providerId))) : [];
-  const pdf = await certificatePdf(list, logo?.data, new Map(drawn.flatMap((s) => (s.data ? [[s.id, s.data]] : []))), sample);
+  const designs = await designHtml(list.map((c) => c.template));
+  const pdf = await certificatePdf(list, logo?.data, new Map(drawn.flatMap((s) => (s.data ? [[s.id, s.data]] : []))), sample, designs);
   return new Response(new Uint8Array(pdf), { headers: { 'content-type': 'application/pdf', 'content-length': String(pdf.length), 'content-disposition': `${sample ? 'inline' : 'attachment'}; filename="${file}.pdf"`, 'cache-control': 'private, no-store', 'x-content-type-options': 'nosniff' } });
 }

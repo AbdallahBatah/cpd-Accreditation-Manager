@@ -107,6 +107,81 @@ const templates = {
     lines: [x('Nothing is missing from your application, and it is now waiting for assessment. This is not an accreditation decision.', 'لا توجد نواقص في طلبك، وهو الآن بانتظار التقييم. هذا ليس قراراً بالاعتماد.')],
     button: x('Open my application', 'افتح طلبي'),
   },
+  renewSoon: {
+    subject: x('Your accreditation ends soon', 'اعتمادك ينتهي قريباً'),
+    lines: [x('Your International CPD accreditation is close to its end date. After that date you cannot issue certificates until it is renewed.', 'اقترب تاريخ انتهاء اعتمادك لدى International CPD. بعد هذا التاريخ لن تستطيع إصدار الشهادات حتى تجدده.')],
+    button: x('Ask to renew', 'اطلب التجديد'),
+  },
+  renewEnded: {
+    subject: x('Your accreditation has ended', 'انتهى اعتمادك'),
+    lines: [x('Your International CPD accreditation has ended, so certificates cannot be issued and your badge shows that it is no longer current. You can still ask us to renew it.', 'انتهى اعتمادك لدى International CPD، فلا يمكن إصدار الشهادات، وتُظهر شارتك أن الاعتماد لم يعد سارياً. ما زال بإمكانك طلب التجديد.')],
+    button: x('Ask to renew', 'اطلب التجديد'),
+  },
+  billSoon: {
+    subject: x('A payment is due soon', 'موعد دفعة يقترب'),
+    lines: [x('This is a reminder of a payment that is due soon. If you have already paid, thank you, there is nothing to do.', 'نذكّرك بدفعة يقترب موعدها. إذا كنت قد دفعتها فشكراً لك، ولا يلزمك شيء.')],
+    button: x('Open the invoice', 'افتح الفاتورة'),
+  },
+  billLate: {
+    subject: x('A payment is overdue', 'دفعة متأخرة'),
+    lines: [x('The date for this payment has passed and we have not recorded it yet. If you have paid, reply with the date and reference so that we can check.', 'مضى موعد هذه الدفعة ولم نسجّل وصولها بعد. إذا كنت قد دفعت، فأرسل إلينا التاريخ والمرجع لنتحقق.')],
+    button: x('Open the invoice', 'افتح الفاتورة'),
+  },
+  tasksDue: {
+    subject: x('Your tasks for today', 'مهامك لهذا اليوم'),
+    lines: [x('You have tasks that are due today or earlier.', 'لديك مهام موعدها اليوم أو قبله.')],
+    button: x('Open my tasks', 'افتح مهامي'),
+  },
+  certificate: {
+    subject: x('Your certificate is ready', 'شهادتك جاهزة'),
+    lines: [x('Your training provider has issued your CPD certificate. Use the button to download it, add it to LinkedIn or rate the training. The link is yours, so do not share it. To let others check the certificate, give them its number.', 'أصدر مزوّد التدريب شهادة CPD الخاصة بك. من الزر يمكنك تنزيلها أو إضافتها إلى LinkedIn أو تقييم التدريب. هذا الرابط خاص بك فلا تشاركه. وليتحقق غيرك من الشهادة، أعطه رقمها.')],
+    button: x('Open my certificate', 'افتح شهادتي'),
+  },
+  learnerLink: {
+    subject: x('Open your certificates', 'افتح شهاداتك'),
+    lines: [x('Use the button to see every certificate issued to this email address, with your CPD hours. The link expires after 30 minutes.', 'من الزر ترى كل الشهادات الصادرة لهذا البريد مع ساعات CPD الخاصة بك. تنتهي صلاحية الرابط بعد 30 دقيقة.'), ignore],
+    button: x('See my certificates', 'اعرض شهاداتي'),
+  },
+  staffPapers: {
+    subject: x('A provider has returned a document', 'أعاد أحد المزوّدين مستنداً'),
+    lines: [x('A provider has sent back a template or uploaded a document for you to check.', 'أعاد أحد المزوّدين نموذجاً أو رفع مستنداً لتراجعوه.')],
+    button: x('Open the documents', 'افتح المستندات'),
+  },
+  resourceSent: {
+    subject: x('A document is waiting for you', 'لديك مستند بانتظارك'),
+    lines: [x('There is a document in your account for you to read, complete or correct.', 'في حسابك مستند لتقرأه أو تعبّئه أو تصحّحه.')],
+    button: x('Open your documents', 'افتح مستنداتك'),
+  },
+  staffCourse: {
+    subject: x('A provider has sent a course', 'أرسل أحد المزوّدين دورة'),
+    lines: [x('A provider is asking for a new course, or has sent the documents you asked for.', 'يطلب أحد المزوّدين اعتماد دورة جديدة، أو أرسل المستندات التي طلبتموها.')],
+    button: x('Open the request', 'افتح الطلب'),
+  },
+  courseUpdate: {
+    subject: x('News about your course request', 'جديد في طلب دورتك'),
+    lines: [x('Your request for this course has moved forward. Sign in to see the next step.', 'تقدّم طلبك لهذه الدورة. سجّل الدخول لترى الخطوة التالية.')],
+    button: x('Open your request', 'افتح طلبك'),
+  },
+  newMessage: {
+    subject: x('You have a new message', 'لديك رسالة جديدة'),
+    lines: [x('International CPD has sent you a message. Sign in to read it and reply.', 'أرسلت إليك International CPD رسالة. سجّل الدخول لقراءتها والرد عليها.')],
+    button: x('Open the conversation', 'افتح المحادثة'),
+  },
+  staffMessage: {
+    subject: x('A client has sent a message', 'رسالة جديدة من عميل'),
+    lines: [x('A client is waiting for a reply.', 'أحد العملاء بانتظار الرد.')],
+    button: x('Open the conversation', 'افتح المحادثة'),
+  },
+  agreement: {
+    subject: x('An agreement is waiting for your signature', 'اتفاقية بانتظار توقيعك'),
+    lines: [x('International CPD has sent you an agreement. Sign in, read it in full, and sign it if you agree.', 'أرسلت إليك International CPD اتفاقية. سجّل الدخول واقرأها كاملة، ثم وقّعها إذا وافقت.')],
+    button: x('Read the agreement', 'اقرأ الاتفاقية'),
+  },
+  staffSigned: {
+    subject: x('An agreement has been answered', 'وصل رد على اتفاقية'),
+    lines: [x('A company has signed or declined an agreement.', 'وقّعت إحدى الشركات اتفاقية أو رفضتها.')],
+    button: x('Open the agreements', 'افتح الاتفاقيات'),
+  },
 } satisfies Record<string, Template>;
 
 const esc = (v: string) => v.replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
@@ -136,22 +211,22 @@ async function deliver(m: Message) {
 }
 
 /** Tells the staff whose work this is. The message holds no client details, only a link to sign in and look. */
-export async function tellStaff(name: 'staffEnquiry' | 'staffQuote' | 'staffApplication', roles: ('sales' | 'finance' | 'administration')[], path: string) {
+export async function tellStaff(name: 'staffEnquiry' | 'staffQuote' | 'staffApplication' | 'staffMessage' | 'staffSigned' | 'staffCourse' | 'staffPapers', roles: ('sales' | 'finance' | 'administration')[] | 'full', path: string) {
   if (!mailReady()) return;
   try {
     const people = await db().select({ email: users.email, name: users.name, language: users.language }).from(staffMembers).innerJoin(users, eq(users.id, staffMembers.userId))
-      .where(and(isNull(users.disabledAt), eq(users.emailVerified, true), or(...roles.map((r) => arrayContains(staffMembers.roles, [r])))));
+      .where(and(isNull(users.disabledAt), eq(users.emailVerified, true), roles === 'full' ? arrayContains(staffMembers.roles, ['sales', 'finance', 'administration', 'system']) : or(...roles.map((r) => arrayContains(staffMembers.roles, [r])))));
     for (const p of people) await sendMail(name, p, path);
   } catch (e) { console.error('Could not tell staff:', e instanceof Error ? e.message.slice(0, 200) : 'unknown error'); }
 }
 
 /** Sends one message and logs the outcome. Returns false instead of failing, so callers decide what to tell the person. */
-export async function sendMail(name: keyof typeof templates, to: { email: string; name: string; language: string }, path: string) {
+export async function sendMail(name: keyof typeof templates, to: { email: string; name: string; language: string }, path: string, facts: string[] = []) {
   const lang: Lang = to.language === 'ar' ? 'ar' : 'en';
   const t: Template = templates[name];
   const url = `${site.url}/${lang}${path}`;
   const hello = lang === 'ar' ? `مرحباً ${to.name}،` : `Hello ${to.name},`;
-  const lines = t.lines.map((l) => l[lang]);
+  const lines = [...t.lines.map((l) => l[lang]).slice(0, 1), ...facts, ...t.lines.map((l) => l[lang]).slice(1)];
   const button = t.button?.[lang];
   let error: string | null = null;
   try {

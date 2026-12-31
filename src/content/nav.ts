@@ -24,6 +24,8 @@ export const processLinks: Described[] = [
 
 export const checkLinks: Described[] = [
   { href: '/providers', label: { en: 'Provider directory', ar: 'دليل المزوّدين' }, text: { en: 'Organisations that agreed to be listed', ar: 'المؤسسات التي وافقت على إدراجها' } },
+  { href: '/calendar', label: { en: 'Course calendar', ar: 'تقويم الدورات' }, text: { en: 'Coming dates of accredited courses', ar: 'مواعيد الدورات المعتمدة القادمة' } },
+  { href: '/my-certificates', label: { en: 'My certificates and hours', ar: 'شهاداتي وساعاتي' }, text: { en: 'For learners: everything issued to your email', ar: 'للمتدربين: كل ما صدر لبريدك' } },
   { href: '/learners', label: { en: 'For learners and employers', ar: 'للمتعلمين وأصحاب العمل' }, text: { en: 'What our mark does and does not mean', ar: 'ما تعنيه علامتنا وما لا تعنيه' } },
   { href: '/resources', label: { en: 'CPD hours and resources', ar: 'ساعات CPD والموارد' }, text: { en: 'Work out the learning hours in a timetable', ar: 'احسب ساعات التعلّم من جدولك' } },
   { href: '/faq', label: { en: 'Questions and answers', ar: 'أسئلة وأجوبة' }, text: { en: 'Short answers before you apply', ar: 'إجابات قصيرة قبل التقديم' } },
@@ -46,6 +48,8 @@ export const footerNav: { title: T; items: Item[] }[] = [
     items: [
       { href: '/verify', label: { en: 'Verify an accreditation', ar: 'التحقق من اعتماد' } },
       { href: '/providers', label: { en: 'Provider directory', ar: 'دليل المزوّدين' } },
+      { href: '/calendar', label: { en: 'Course calendar', ar: 'تقويم الدورات' } },
+      { href: '/my-certificates', label: { en: 'My certificates', ar: 'شهاداتي' } },
       { href: '/learners', label: { en: 'For learners and employers', ar: 'للمتعلمين وأصحاب العمل' } },
       { href: '/resources', label: { en: 'CPD hours and resources', ar: 'ساعات CPD والموارد' } },
       { href: '/faq', label: { en: 'Questions and answers', ar: 'أسئلة وأجوبة' } },

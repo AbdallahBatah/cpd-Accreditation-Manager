@@ -24,10 +24,10 @@ export async function saveStatus(langIn: string, id: string, _: FormState, d: Fo
   const lang = asLang(langIn); const say = words(lang);
   const me = await requireFull(lang); const p = await find(id);
   if (!p) return { message: say('This provider was not found.', 'لم يُعثر على هذا المزوّد.') };
-  const stage = providerStage.enumValues.find((s) => s === field(d, 'stage')); const payment = providerPayment.enumValues.find((s) => s === field(d, 'payment')); const billing = providerBilling.enumValues.find((s) => s === field(d, 'billing'));
+  const stage = providerStage.enumValues.find((s) => s === field(d, 'stage')); const payment = providerPayment.enumValues.find((s) => s === field(d, 'payment')); const billing = providerBilling.enumValues.find((s) => s === field(d, 'billing')) ?? p.billing;
   const on = field(d, 'accreditedOn', 10), until = field(d, 'accreditedUntil', 10), number = field(d, 'number', 60).toUpperCase();
   const errors: Record<string, string> = {};
-  if (!stage || !payment || !billing) return { message: say('Choose a status.', 'اختر الحالة.') };
+  if (!stage || !payment) return { message: say('Choose a status.', 'اختر الحالة.') };
   if (on && !isDay(on)) errors.accreditedOn = say('Choose a date.', 'اختر التاريخ.');
   if (until && !isDay(until)) errors.accreditedUntil = say('Choose a date.', 'اختر التاريخ.');
   if (on && until && until <= on) errors.accreditedUntil = say('This must be after the start date.', 'يجب أن يكون بعد تاريخ البداية.');

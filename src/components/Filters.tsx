@@ -6,15 +6,17 @@ import type { Lang } from '@/lib/i18n';
 export type Filter = { name: string; label: string; value: string; options?: [string, string][]; type?: 'date' };
 /** Search and filters in the page address, so a filtered list can be bookmarked or sent to a colleague. */
 export function Filters({ lang, path, items, keep }: { lang: Lang; path: string; items: Filter[]; /** Sent along and not cleared, such as the open tab. */ keep?: Record<string, string> }) {
-  const say = words(lang); const some = items.some((i) => i.value);
+  const say = words(lang); const some = items.some((i) => i.value); const cut = items.length > 4 ? 2 : items.length;
+  const box = (i: Filter) => (
+        <div className={`field${!i.options && !i.type ? ' wide' : ''}`} key={i.name}><label htmlFor={`f-${i.name}`}>{i.label}</label>
+          {i.options ? <Picker key={i.value} id={`f-${i.name}`} name={i.name} defaultValue={i.value} empty={say('All', 'الكل')} options={i.options} />
+            : <input id={`f-${i.name}`} name={i.name} type={i.type ?? 'search'} defaultValue={i.value} dir={i.type ? undefined : 'auto'} maxLength={80} />}</div>);
   return (
     <form className="filters" method="get" role="search">
       {keep && Object.entries(keep).map(([k, v]) => <input key={k} type="hidden" name={k} value={v} />)}
-      {items.map((i) => (
-        <div className={`field${!i.options && !i.type ? ' wide' : ''}`} key={i.name}><label htmlFor={`f-${i.name}`}>{i.label}</label>
-          {i.options ? <Picker key={i.value} id={`f-${i.name}`} name={i.name} defaultValue={i.value} empty={say('All', 'الكل')} options={i.options} />
-            : <input id={`f-${i.name}`} name={i.name} type={i.type ?? 'search'} defaultValue={i.value} dir={i.type ? undefined : 'auto'} maxLength={80} />}</div>))}
+      {items.slice(0, cut).map(box)}
       <div className="filter-actions"><button className="btn line">{say('Show', 'عرض')}</button>{some && <Link href={keep ? `${path}?${new URLSearchParams(keep)}` : path}>{say('Clear filters', 'مسح الفلاتر')}</Link>}</div>
+      {cut < items.length && <details className="more-filters" open={items.slice(cut).some((i) => i.value)}><summary>{say('More filters', 'فلاتر أكثر')}</summary><div>{items.slice(cut).map(box)}</div></details>}
     </form>
   );
 }

@@ -1,4 +1,5 @@
 import Link from 'next/link';
+import { LinkedInButton } from '@/components/LearnerParts';
 import { Lookup } from '@/components/Lookup';
 import { PageHead, Rows } from '@/components/ui';
 import { serviceBySlug } from '@/content/services';
@@ -65,11 +66,14 @@ export async function VerifyView({ lang, reference }: { lang: Lang; reference: s
               [L({ en: 'Certificate number', ar: 'رقم الشهادة' }), <bdi key="n">{certificate.number}</bdi>],
               [L({ en: 'Provider', ar: 'الجهة المقدِّمة' }), <bdi key="p">{certificate.provider}</bdi>],
               ...(certificate.hours ? [[L({ en: 'CPD hours', ar: 'ساعات CPD' }), String(Number(certificate.hours))] as [string, string]] : []),
-              [L({ en: 'Completed', ar: 'تاريخ الإكمال' }), day(certificate.completedOn, lang)],
+              ...(certificate.startedOn ? [[L({ en: 'Training started', ar: 'بدء التدريب' }), day(certificate.startedOn, lang)] as [string, string]] : []),
+              [L({ en: 'Training finished', ar: 'انتهاء التدريب' }), day(certificate.completedOn, lang)],
+              ...(certificate.days ? [[L({ en: 'Training days', ar: 'أيام التدريب' }), String(certificate.days)] as [string, string]] : []),
               [L({ en: 'Issued', ar: 'تاريخ الإصدار' }), day(certificate.issuedOn, lang)],
               [L({ en: 'Accreditation of the course today', ar: 'اعتماد الدورة اليوم' }), <Link key="a" href={`/${lang}/verify/${encodeURIComponent(certificate.reference)}`}>{text(statusText[certificate.course])[lang]}</Link>],
             ]} />
             <p style={{ marginTop: '1.2rem' }}>{certificate.status === 'issued' ? L({ en: 'This certificate is genuine. For privacy we show only part of the name: compare it, the course and the dates with the certificate you were given.', ar: 'هذه الشهادة صحيحة. نعرض جزءاً من الاسم فقط حفاظاً على الخصوصية، فقارنه مع اسم الدورة والتواريخ بالشهادة التي لديك.' }) : certificate.status === 'replaced' ? L({ en: 'This certificate was replaced by a corrected one. Ask its holder for the new certificate.', ar: 'استُبدلت هذه الشهادة بأخرى مصححة. اطلب الشهادة الجديدة من صاحبها.' }) : L({ en: 'This certificate was revoked. Do not rely on it.', ar: 'أُلغيت هذه الشهادة، فلا تعتمد عليها.' })}</p>
+            {certificate.status === 'issued' && <p style={{ marginTop: '.8rem' }}>{L({ en: 'Is this your certificate?', ar: 'هل هذه شهادتك؟' })} <LinkedInButton c={certificate} lang={lang} className="" /> {L({ en: 'or', ar: 'أو' })} <Link href={`/${lang}/my-certificates`}>{L({ en: 'see all your certificates and hours', ar: 'اعرض كل شهاداتك وساعاتك' })}</Link></p>}
             <p style={{ marginTop: '.8rem' }}><Link href={`/${lang}/contact?type=record`}>{L({ en: 'Report something that does not match', ar: 'أبلغ عن شيء غير متطابق' })}</Link></p>
           </div></div>}
           {result && result !== 'error' && <div className="frame"><div className="in">

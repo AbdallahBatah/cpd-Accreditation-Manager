@@ -7,6 +7,7 @@ import { words } from '@/lib/form';
 import type { Lang } from '@/lib/i18n';
 
 type Provider = typeof providers.$inferSelect;
+export const currencyChoices: [string, string][] = ['GBP', 'USD', 'EUR', 'JOD', 'SAR', 'AED'].map((c) => [c, c]);
 export function ProviderForm({ lang, provider: p }: { lang: Lang; provider?: Provider }) {
   const say = words(lang); const optional = say('(optional)', '(اختياري)');
   return (
@@ -34,6 +35,9 @@ export function RecordForm({ lang, record: r, providers: list, start }: { lang: 
       <div className="pair"><Field name="reference" label={say('Reference', 'الرقم المرجعي')} hint={say('The number printed on the certificate', 'الرقم المطبوع على الشهادة')} defaultValue={v?.reference} maxLength={60} dir="ltr" autoComplete="off" spellCheck={false} /><Field name="cpdHours" label={say('CPD hours', 'ساعات CPD')} optional={optional} hint={say('The highest number approved', 'الحد الأقصى المعتمد')} defaultValue={r?.cpdHours ? String(Number(r.cpdHours)) : ''} inputMode="decimal" maxLength={10} dir="ltr" autoComplete="off" /></div>
       <div className="pair"><Field name="issuedOn" type="date" label={say('Issued', 'تاريخ الإصدار')} defaultValue={v?.issuedOn} /><Field name="expiresOn" type="date" label={say('Valid until', 'سارٍ حتى')} defaultValue={v?.expiresOn} /></div>
       <div className="pair"><Field name="deliveryMode" label={say('Delivery', 'طريقة التقديم')} optional={optional} defaultValue={r?.deliveryMode ?? ''} maxLength={120} dir="auto" autoComplete="off" /><SelectField name="status" label={say('Status', 'الحالة')} options={[['active', say('Current', 'سارٍ')], ['suspended', say('Suspended', 'معلّق')], ['withdrawn', say('Withdrawn', 'مسحوب')]]} defaultValue={r?.status === 'expired' ? 'active' : r?.status ?? 'active'} /></div>
+      <div className="pair"><Field name="certLimit" label={say('Most certificates for this course', 'أقصى عدد شهادات لهذه الدورة')} optional={optional} defaultValue={r?.certLimit ?? ''} inputMode="numeric" maxLength={7} dir="ltr" autoComplete="off" /><Field name="bookingUrl" label={say('Booking page', 'صفحة الحجز')} optional={optional} defaultValue={r?.bookingUrl ?? ''} maxLength={300} dir="ltr" autoComplete="off" /></div>
+      <div className="pair"><Field name="price" label={say('Price for learners', 'السعر للمتدربين')} optional={optional} hint={say('Shown on the provider’s public page', 'يظهر في صفحة المزوّد العامة')} defaultValue={r?.price ?? ''} inputMode="decimal" maxLength={20} dir="ltr" autoComplete="off" /><SelectField name="currency" label={say('Currency', 'العملة')} options={currencyChoices} defaultValue={r?.currency ?? 'GBP'} /></div>
+      <AreaField name="about" label={say('About this course', 'نبذة عن الدورة')} optional={optional} defaultValue={r?.about ?? ''} maxLength={1200} rows={3} />
       {!r && <><Tick name="decided">{say('A decision to approve this activity has been made and recorded. Adding it here makes it public at once.', 'صدر قرار بالموافقة على هذا النشاط وتم توثيقه. إضافته هنا تجعله ظاهراً للجميع فوراً.')}</Tick><div className="gap" /></>}
     </ActionForm>
   );

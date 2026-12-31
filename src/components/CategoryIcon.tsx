@@ -21,6 +21,8 @@ const menuDrawings: Record<string, ReactNode> = {
   '/benefits': <><circle cx="24" cy="18" r="13" /><path d="M16 29l-3 14 11-5 11 5-3-14" /><path className="i-red" d="M24 10l2.4 5 5.6.7-4.100 3.800 1.100 5.500-5-2.700-5 2.700 1.100-5.500-4.100-3.800 5.600-.7z" /></>,
   '/complaints-and-appeals': <><path d="M5 8h38v26H24l-10 8v-8H5z" /><path className="i-red" d="M24 14v9M24 28v.1" /></>,
   '/providers': <><path d="M24 44S9 30 9 19a15 15 0 0 1 30 0c0 11-15 25-15 25z" /><circle className="i-red" cx="24" cy="19" r="5.500" /></>,
+  '/calendar': <><path d="M5 10h38v32H5zM5 19h38M15 5v9M33 5v9" /><path className="i-red" d="M15 27h5M28 27h5M15 34h5" /></>,
+  '/my-certificates': <><path d="M6 7h36v26H26M6 7v26h9M14 15h20M14 21h12" /><circle className="i-red" cx="20" cy="33" r="5.500" /><path className="i-red" d="M17 38v6l3-2 3 2v-6" /></>,
   '/learners': <><circle cx="17" cy="15" r="7" /><path d="M4 41c0-9 5-14 13-14s13 5 13 14z" /><path className="i-red" d="M30 9a7 7 0 0 1 0 12M35 28c6 2 9 6 9 13h-7" /></>,
   '/resources': <><circle cx="24" cy="26" r="17" /><path d="M19 4h10M24 4v5" /><path className="i-red" d="M24 16v10l7 5" /></>,
   '/faq': <><path d="M5 7h38v28H29l-5 7-5-7H5z" /><path className="i-red" d="M19 17a5 5 0 1 1 7 4.500c-1.500.700-2 1.500-2 3.500M24 29.500v.1" /></>,

@@ -10,6 +10,7 @@ import { db } from '@/db';
 import { applications, memberships, organisations, users } from '@/db/schema';
 import { requireStaff } from '@/lib/access';
 import { isId } from '@/lib/applications';
+import { Desk } from '@/components/LeadParts';
 import { ownerChoices, staffList } from '@/lib/owners';
 import { words } from '@/lib/form';
 import { read, type PageParams } from '@/lib/page';
@@ -22,7 +23,7 @@ import { staffTitle } from '@/lib/staff-pages';
 export const generateMetadata = staffTitle('/clients');
 export default async function Page({ params }: PageParams<{ id: string }>) {
   const { lang } = await read(params); const { id } = await params; const say = words(lang);
-  const { roles, full } = await requireStaff(lang, ['sales', 'finance', 'administration']);
+  const me = await requireStaff(lang, ['sales', 'finance', 'administration']); const { roles, full } = me;
   const [org] = isId(id) ? await db().select().from(organisations).where(eq(organisations.id, id)) : [];
   if (!org) notFound();
   const provider = await providerOf(id); const staff = await staffList();
@@ -44,6 +45,7 @@ export default async function Page({ params }: PageParams<{ id: string }>) {
           <div className="pair"><Field name="phone" label={say('Phone', 'الهاتف')} optional={optional} defaultValue={org.phone ?? ''} maxLength={40} dir="ltr" /><Field name="website" label={say('Website', 'الموقع الإلكتروني')} optional={optional} defaultValue={org.website ?? ''} maxLength={300} dir="ltr" /></div>
           <AreaField name="address" label={say('Address', 'العنوان')} optional={optional} defaultValue={org.address ?? ''} maxLength={400} rows={2} />
         </ActionForm></div>}
+      {provider && <Desk lang={lang} me={me} about={{ provider: provider.id }} />}
       <div className="group"><h2>{say('Applications', 'الطلبات')}</h2>{sent.length ? <ul className="plain-list">{sent.map((a) => <li key={a.id}><Link href={`/${lang}/staff/applications/${a.id}`}>{a.number}</Link> <StatusTag status={a.status} lang={lang} /></li>)}</ul> : <p>{say('None sent yet.', 'لم يُرسل أي طلب بعد.')}</p>}</div>
     </div></section>
   );

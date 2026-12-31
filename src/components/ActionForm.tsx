@@ -10,7 +10,7 @@ const Errors = createContext<Record<string, string>>({});
 type Action = (state: FormState, d: FormData) => Promise<FormState>;
 
 /** A form that keeps what was typed when something needs correcting, and moves to the first problem. */
-export function ActionForm({ action, submit, busy, children, className = 'btn', resetOnOk, compact, lang = 'en' }: { action: Action; submit: string; busy: string; children?: ReactNode; className?: string; resetOnOk?: boolean; compact?: boolean; lang?: Lang }) {
+export function ActionForm({ action, submit, busy, children, className = 'btn', resetOnOk, compact, lang = 'en', onOk }: { onOk?: () => void; action: Action; submit: string; busy: string; children?: ReactNode; className?: string; resetOnOk?: boolean; compact?: boolean; lang?: Lang }) {
   const [state, dispatch, pending] = useActionState(action, null);
   const form = useRef<HTMLFormElement>(null);
   const note = useRef<HTMLParagraphElement>(null);
@@ -20,6 +20,8 @@ export function ActionForm({ action, submit, busy, children, className = 'btn', 
     const first = [...form.current.elements].find((el) => bad.includes((el as HTMLInputElement).name)) as HTMLElement | undefined;
     if (first) first.focus(); else note.current?.focus();
     if (state.ok && resetOnOk) form.current.reset();
+    if (state.ok) onOk?.();
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- only a new answer counts, not a new function
   }, [state, resetOnOk]);
   return (
     <Errors.Provider value={state?.errors ?? {}}>

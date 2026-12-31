@@ -2,6 +2,7 @@ import { and, asc, desc, eq, inArray, max } from 'drizzle-orm';
 import Link from 'next/link';
 import { changeStaff, inviteStaff } from '@/actions/staff';
 import { ActionForm, Field, FieldError, SelectField, Tick } from '@/components/ActionForm';
+import { ExportLinks } from '@/components/ExportLinks';
 import { Filters, pick } from '@/components/Filters';
 import { Rows } from '@/components/ui';
 import { db } from '@/db';
@@ -40,9 +41,9 @@ export default async function Page({ params, searchParams }: PageParams) {
       <div className="title-line"><h1 className="acct-title">{say('Staff', 'الموظفون')}</h1><a className="btn" href="#invite">{say('Invite someone', 'دعوة موظف')}</a></div>
       <p>{say('You make a link, then send it by WhatsApp or email. Each person chooses their own password and connects their phone.', 'تنشئ الرابط ثم ترسله عبر واتساب أو البريد. ويختار كل شخص كلمة مروره بنفسه ويربط هاتفه.')}</p>
       <Filters lang={lang} path={`/${lang}/staff/people`} items={[{ name: 'q', label: say('Name or email', 'الاسم أو البريد'), value: q }, { name: 'state', label: say('Status', 'الحالة'), value: state ?? '', options: Object.entries(states) }, { name: 'role', label: say('Role', 'الدور'), value: role ?? '', options: [...staffRole.enumValues.map((r): [string, string] => [r, roleNames[r][lang]]), ['full', say('Full access', 'صلاحية كاملة')]] }]} />
-      <p className="muted" role="status">{say(`Staff found: ${rows.length}`, `عدد الموظفين: ${rows.length}`)}</p>
+      <p className="muted" role="status">{say(`Staff found: ${rows.length}`, `عدد الموظفين: ${rows.length}`)}</p><ExportLinks lang={lang} list="people" />
       {rows.map(({ u, roles }) => {
-        const now = stateOf(u); const w = work(u.id); const busy = w.companies + w.enquiries > 0; const seen = last(u.id, 'sign_in.succeeded'), accepted = last(u.id, 'staff.activated'); const link = links.find((l) => l.userId === u.id && !l.usedAt);
+        const now = stateOf(u); const w = work(u.id); const busy = w.companies + w.enquiries + w.tasks > 0; const seen = last(u.id, 'sign_in.succeeded'), accepted = last(u.id, 'staff.activated'); const link = links.find((l) => l.userId === u.id && !l.usedAt);
         const locked = isFull(roles) && !me.full; const mine = u.id === me.user.id;
         return (
         <article className="group" key={u.id} id={`p-${u.id}`}>
@@ -54,7 +55,7 @@ export default async function Page({ params, searchParams }: PageParams) {
               [say('Password', 'كلمة المرور'), passwords.some((p) => p.id === u.id) ? say('Set', 'تم تعيينها') : say('Not set yet', 'لم تُعيّن بعد')],
               [say('Phone', 'الهاتف'), u.twoFactorEnabled ? say('Connected', 'مرتبط') : say('Not connected', 'غير مرتبط')],
               [say('Last sign-in', 'آخر دخول'), seen ? stamp(seen, lang) : say('Never', 'لم يدخل بعد')],
-              [say('Looks after', 'مسؤول عن'), busy ? !me.full ? say(`Companies: ${w.companies}, open enquiries: ${w.enquiries}`, `الشركات: ${w.companies}، الاستفسارات المفتوحة: ${w.enquiries}`) : <><Link href={`/${lang}/staff/clients?owner=${u.id}`}>{say(`Companies: ${w.companies}`, `الشركات: ${w.companies}`)}</Link>{say(', ', '، ')}<Link href={`/${lang}/staff/enquiries?status=all&owner=${u.id}`}>{say(`Open enquiries: ${w.enquiries}`, `الاستفسارات المفتوحة: ${w.enquiries}`)}</Link></> : say('Nothing assigned', 'لا شيء مسند إليه')],
+              [say('Looks after', 'مسؤول عن'), busy ? !me.full ? say(`Companies: ${w.companies}, open enquiries: ${w.enquiries}`, `الشركات: ${w.companies}، الاستفسارات المفتوحة: ${w.enquiries}`) : <><Link href={`/${lang}/staff/clients?owner=${u.id}`}>{say(`Companies: ${w.companies}`, `الشركات: ${w.companies}`)}</Link>{say(', ', '، ')}<Link href={`/${lang}/staff/enquiries?status=all&owner=${u.id}`}>{say(`Open enquiries: ${w.enquiries}`, `الاستفسارات المفتوحة: ${w.enquiries}`)}</Link>{say(', ', '، ')}<Link href={`/${lang}/staff/tasks?who=${u.id}`}>{say(`Tasks: ${w.tasks}`, `المهام: ${w.tasks}`)}</Link></> : say('Nothing assigned', 'لا شيء مسند إليه')],
             ]} />
             {mine ? <p>{say('This is you. Another system manager can change your access. ', 'هذا حسابك. يمكن لمدير نظام آخر تغيير صلاحياتك. ')}<Link href={`/${lang}/staff/security`}>{say('Change my password', 'تغيير كلمة مروري')}</Link></p> : locked ? <p>{say('Only someone else with full access can change this account.', 'لا يغيّر هذا الحساب إلا شخص آخر يملك الصلاحية الكاملة.')}</p> : <>
               {!u.disabledAt && <details className="sure"><summary>{say('Name and roles', 'الاسم والأدوار')}</summary><ActionForm compact action={changeStaff.bind(null, lang, u.id)} submit={say('Save roles', 'حفظ الأدوار')} busy="…" className="btn line"><input type="hidden" name="do" value="roles" /><Field name="name" id={`name-${u.id}`} label={say('Full name', 'الاسم الكامل')} defaultValue={u.name} maxLength={120} dir="auto" autoComplete="off" /><fieldset className="inline"><legend>{say('Roles', 'الأدوار')}</legend>{ticks(isFull(roles) ? [] : roles)}{fullTick(isFull(roles))}</fieldset></ActionForm></details>}

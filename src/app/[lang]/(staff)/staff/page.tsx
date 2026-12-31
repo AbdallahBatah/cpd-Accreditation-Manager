@@ -4,11 +4,12 @@ import { takeFullAccess } from '@/actions/staff';
 import { ActionForm } from '@/components/ActionForm';
 import { StaffIcon } from '@/components/StaffIcon';
 import { db } from '@/db';
-import { accreditationRecords, applications, auditEvents, certificates, enquiries, invoices, organisations, providerFiles, providers, siteTexts, staffMembers, users } from '@/db/schema';
+import { accreditationRecords, applications, auditEvents, certificates, conversations, courseRequests, designs, enquiries, invoices, organisations, providerFiles, providers, resourceItems, siteTexts, staffMembers, tasks, users } from '@/db/schema';
 import { requireStaff } from '@/lib/access';
+import { waitingForStaff } from '@/lib/course-requests';
 import { eventName } from '@/lib/event-names';
 import { words } from '@/lib/form';
-import { paidOf } from '@/lib/money';
+import { lateSql } from '@/lib/money';
 import { one, read, type PageParams } from '@/lib/page';
 import { addDays, RENEW_DAYS } from '@/lib/providers';
 import { isFull, roleNames, salesKinds } from '@/lib/roles';
@@ -39,11 +40,22 @@ export default async function Page({ params, searchParams }: PageParams) {
     n(d.select({ n: count() }).from(certificates)),
   ]) : [[], 0, 0, 0, 0];
   const mine = has('sales', 'administration') ? await n(d.select({ n: count() }).from(enquiries).where(and(eq(enquiries.ownerId, user.id), ne(enquiries.status, 'closed')))) : 0;
-  const overdue = has('finance') ? await n(d.select({ n: count() }).from(invoices).where(and(eq(invoices.kind, 'final'), isNull(invoices.cancelledAt), lt(invoices.dueOn, today), sql`${paidOf} < ${invoices.total}`))) : 0;
+  const overdue = has('finance') ? await n(d.select({ n: count() }).from(invoices).where(and(eq(invoices.kind, 'final'), isNull(invoices.cancelledAt), lateSql(today)))) : 0;
   const [logoAt] = logos ? await d.select({ p: providerFiles.providerId }).from(providerFiles).where(and(eq(providerFiles.kind, 'logo'), eq(providerFiles.approved, false))).orderBy(providerFiles.createdAt).limit(1) : [];
+  const [myTasks, unread, asks] = await Promise.all([
+    has('sales', 'finance', 'administration') ? n(d.select({ n: count() }).from(tasks).where(and(eq(tasks.assigneeId, user.id), isNull(tasks.doneAt), lte(tasks.dueOn, today)))) : 0,
+    has('sales', 'finance', 'administration') ? n(d.select({ n: count() }).from(conversations).where(eq(conversations.staffUnread, true))) : 0,
+    has('administration') ? n(d.select({ n: count() }).from(courseRequests).where(waitingForStaff)) : 0,
+  ]);
+  const [back, drawings] = full ? await Promise.all([n(d.select({ n: count() }).from(resourceItems).where(eq(resourceItems.state, 'returned'))), n(d.select({ n: count() }).from(designs).where(eq(designs.state, 'waiting')))]) : [0, 0];
   const stage = (s: string) => stages.find((x) => x.s === s)?.n ?? 0;
   const inState = (s: string) => states.find((x) => x.s === s)?.n ?? 0;
   const todo = [
+    has('sales', 'finance', 'administration') && { href: '/tasks', n: myTasks, text: say('Your tasks for today or late', 'مهامك لليوم أو المتأخرة') },
+    has('sales', 'finance', 'administration') && { href: '/messages?show=unread', n: unread, text: say('Unread messages', 'محادثات غير مقروءة') },
+    has('administration') && { href: '/course-requests?state=waiting', n: asks, text: say('Course requests to answer', 'طلبات دورات بانتظار ردك') },
+    back > 0 && { href: '/library/returned?state=returned', n: back, text: say('Returned documents to check', 'مستندات مُعادة للمراجعة') },
+    drawings > 0 && { href: '/designs', n: drawings, text: say('Certificate designs to approve', 'تصاميم شهادات بانتظار الموافقة') },
     has('sales', 'administration') && { href: '/enquiries', n: newMail, text: say('New enquiries', 'استفسارات جديدة') },
     has('sales', 'administration') && { href: '/enquiries?status=all&owner=me', n: mine, text: say('Open enquiries assigned to you', 'استفسارات مفتوحة مسندة إليك') },
     has('sales', 'finance') && { href: '/applications?status=awaiting_quote', n: inState('awaiting_quote'), text: say('Waiting for a quotation', 'بانتظار عرض السعر') },

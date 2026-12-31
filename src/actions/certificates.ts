@@ -4,13 +4,19 @@ import { randomUUID } from 'node:crypto';
 import { and, eq } from 'drizzle-orm';
 import { revalidatePath } from 'next/cache';
 import { redirect } from 'next/navigation';
+import { after } from 'next/server';
 import { db } from '@/db';
 import { accreditationRecords, certificateBatches, certificates } from '@/db/schema';
 import { requireClient, requireFull } from '@/lib/access';
 import { audit } from '@/lib/audit';
+import { providerAccess } from '@/lib/certificate-access';
+import { tooMany } from '@/lib/throttle';
 import { readExtras } from '@/lib/certificate-extras';
 import { fromFile, fromText, issue, newCertificateNumber, printable, tidyName, type Entry } from '@/lib/certificates';
-import { field, words, type FormState } from '@/lib/form';
+import { mayUse } from '@/lib/designs';
+import { sendCertificates } from '@/lib/jobs';
+import { mailReady } from '@/lib/mail';
+import { field, isEmail, words, type FormState } from '@/lib/form';
 import { asLang, type Lang } from '@/lib/i18n';
 import { providerOf, today } from '@/lib/providers';
 
@@ -31,8 +37,11 @@ async function run(lang: Lang, d: FormData, who: { actorId: string; staff: boole
   if (!Array.isArray(entries)) return entries;
   const extras = await readExtras(d, who.providerId);
   if (extras && 'errors' in extras) return { errors: Object.fromEntries(Object.entries(extras.errors).map(([k, v]) => [k, v[lang]])) };
-  const r = await issue({ ...who, extras, key: field(d, 'key', 36), recordId: isId(field(d, 'recordId')) ? field(d, 'recordId') : randomUUID(), completedOn: field(d, 'completedOn', 10), hours: field(d, 'hours', 10), entries });
+  const template = field(d, 'template', 36) || 'classic'; const send = d.get('send') === 'on';
+  if (!(await mayUse(template, who.providerId))) return { errors: { template: words(lang)('Choose a design from the list.', 'اختر تصميماً من القائمة.') } };
+  const r = await issue({ ...who, extras, template: template === 'classic' ? null : template, send, key: field(d, 'key', 36), recordId: isId(field(d, 'recordId')) ? field(d, 'recordId') : randomUUID(), startedOn: field(d, 'startedOn', 10), completedOn: field(d, 'completedOn', 10), days: field(d, 'days', 5), hours: field(d, 'hours', 10), entries });
   if ('problem' in r) return r.problem.field ? { errors: { [r.problem.field]: r.problem.text[lang] } } : { message: r.problem.text[lang] };
+  if (send) after(() => sendCertificates(r.batchId).then(() => {}, () => {}));
   revalidatePath(`/${lang}`, 'layout');
   redirect(`${back}?batch=${r.batchId}`);
 }
@@ -78,7 +87,7 @@ export async function correctName(langIn: string, id: string, _: FormState, d: F
     const batchId = randomUUID(); const number = newCertificateNumber();
     await tx.insert(certificateBatches).values({ id: batchId, providerId: c.providerId, recordId: c.recordId, issuedBy: me.user.id });
     const { id: _id, createdAt: _at, ...same } = c;
-    const [n] = await tx.insert(certificates).values({ ...same, batchId, number, learner, issuedOn: today() }).returning();
+    const [n] = await tx.insert(certificates).values({ ...same, batchId, number, learner, issuedOn: today(), emailedAt: null, emailWanted: false }).returning();
     await tx.update(certificates).set({ status: 'replaced', replacedBy: number, statusAt: new Date() }).where(eq(certificates.id, c.id));
     await audit({ actorId: me.user.id, action: 'certificate.replaced', subjectId: c.id, detail: { number: c.number, by: number } }, tx);
     return n;
@@ -86,4 +95,21 @@ export async function correctName(langIn: string, id: string, _: FormState, d: F
   if (!made) return { message: say('Nothing was changed.', 'لم يتغير شيء.') };
   revalidatePath(`/${lang}`, 'layout');
   redirect(`/${lang}/staff/certificates/${made.id}`);
+}
+
+/** Sets the learner's email address and, when asked, sends the certificate to it. The provider can do this for its own certificates. */
+export async function emailCertificate(langIn: string, id: string, _: FormState, d: FormData): Promise<FormState> {
+  const lang = asLang(langIn); const say = words(lang); const email = field(d, 'email').toLowerCase();
+  if (!isEmail(email)) return { errors: { email: say('Enter an email address such as name@example.com.', 'أدخل بريداً إلكترونياً مثل name@example.com.') } };
+  const [c] = isId(id) ? await db().select().from(certificates).where(and(eq(certificates.id, id), eq(certificates.status, 'issued'))) : [];
+  const who = c && await providerAccess(c.providerId);
+  if (!c || !who || (!who.staff && !['owner', 'editor'].includes(who.role))) return { message: say('This certificate was not found.', 'لم يُعثر على هذه الشهادة.') };
+  const send = d.get('send') === 'on';
+  if (send && !mailReady()) return { message: say('Email is not switched on.', 'البريد غير مفعّل.') };
+  if (send && await tooMany(`certificate-mail:${c.id}`, 5, 24 * 60)) return { message: say('This certificate was sent several times today. Try again tomorrow.', 'أُرسلت هذه الشهادة عدة مرات اليوم. حاول غداً.') };
+  await db().update(certificates).set({ learnerEmail: email, ...(send && { emailWanted: true, emailedAt: null }) }).where(eq(certificates.id, c.id));
+  await audit({ actorId: who.me.user.id, action: send ? 'certificate.sent' : 'certificate.email', subjectId: c.id, detail: { number: c.number } });
+  if (send) after(() => sendCertificates(c.batchId).then(() => {}, () => {}));
+  revalidatePath(`/${lang}`, 'layout');
+  return { ok: true, message: send ? say('Saved, and the email is on its way.', 'تم الحفظ، والرسالة في طريقها.') : say('Saved.', 'تم الحفظ.') };
 }

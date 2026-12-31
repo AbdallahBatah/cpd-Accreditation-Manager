@@ -7,7 +7,7 @@ import { revalidatePath } from 'next/cache';
 import { headers } from 'next/headers';
 import { redirect } from 'next/navigation';
 import { db } from '@/db';
-import { enquiries, enquiryStatus, providers, sessions, staffMembers, staffRole, twoFactors, users } from '@/db/schema';
+import { enquiries, enquiryStatus, providers, sessions, staffMembers, staffRole, tasks, twoFactors, users } from '@/db/schema';
 import { current, requireStaff, type StaffRole } from '@/lib/access';
 import { audit } from '@/lib/audit';
 import { auth, staffReady } from '@/lib/auth';
@@ -128,14 +128,15 @@ export async function changeStaff(langIn: string, userId: string, _: FormState, 
   let message = say('Saved.', 'تم الحفظ.'); let link: SharedLink | undefined;
 
   // Whoever takes over must be able to open client work. "none" leaves it for the unassigned filter to find.
-  const w = (await workCounts())(u.id); const busy = w.companies + w.enquiries > 0; const to = field(d, 'to', 60);
+  const w = (await workCounts())(u.id); const busy = w.companies + w.enquiries + w.tasks > 0; const to = field(d, 'to', 60);
   const receiver = to && to !== 'none' ? (await staffList()).find((s) => s.id === to && s.able && s.id !== u.id) : undefined;
   if ((action === 'hand-over' || (action === 'disable' && busy)) && !receiver && to !== 'none') return { errors: { to: say('Choose who takes over the work.', 'اختر من يستلم العمل.') } };
   const passOn = async (tx: Parameters<Parameters<ReturnType<typeof db>['transaction']>[0]>[0]) => {
     const ownerId = receiver?.id ?? null;
     const companies = await tx.update(providers).set({ ownerId }).where(eq(providers.ownerId, u.id)).returning({ id: providers.id });
     const messages = await tx.update(enquiries).set({ ownerId }).where(eq(enquiries.ownerId, u.id)).returning({ id: enquiries.id });
-    if (companies.length + messages.length) await audit(log('staff.work_handed', { from: u.name, to: receiver?.name ?? 'nobody', companies: companies.length, enquiries: messages.length }), tx);
+    const jobs = await tx.update(tasks).set({ assigneeId: ownerId }).where(and(eq(tasks.assigneeId, u.id), isNull(tasks.doneAt))).returning({ id: tasks.id });
+    if (companies.length + messages.length + jobs.length) await audit(log('staff.work_handed', { from: u.name, to: receiver?.name ?? 'nobody', companies: companies.length, enquiries: messages.length, tasks: jobs.length }), tx);
   };
 
   if (action === 'hand-over') {

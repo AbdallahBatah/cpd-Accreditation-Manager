@@ -5,7 +5,7 @@ import { and, eq, inArray, isNull, max, sql } from 'drizzle-orm';
 import { revalidatePath } from 'next/cache';
 import { after } from 'next/server';
 import { db } from '@/db';
-import { chargeKind, charges, type InvoiceLine, invoices, memberships, paymentMethod, payments, providers, siteSettings, users } from '@/db/schema';
+import { chargeKind, charges, instalments, type InvoiceLine, invoices, memberships, paymentMethod, payments, providers, siteSettings, users } from '@/db/schema';
 import { requireFull, requireStaff } from '@/lib/access';
 import { audit } from '@/lib/audit';
 import { field, words, type FormState } from '@/lib/form';
@@ -13,6 +13,7 @@ import { asLang, type Lang } from '@/lib/i18n';
 import { sendMail } from '@/lib/mail';
 import { chargeText, currencies, INVOICE_SETTINGS, invoiceSettings, money, moneyOf, paidOf, pence, plainAmount, readAmount } from '@/lib/money';
 import { today } from '@/lib/providers';
+import { discountFor } from '@/lib/referrals';
 import { site } from '@/lib/site';
 
 const isId = (v: string) => /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/.test(v);
@@ -153,6 +154,9 @@ export async function makeInvoice(langIn: string, providerId: string, _: FormSta
   if (Object.keys(errors).length) return { errors };
   if (!lines.length) return { message: say('Tick an amount or write a line first.', 'اختر مبلغاً أو اكتب سطراً أولاً.') };
   if (lines.length > MAX_LINES) return { message: say(`An invoice holds up to ${MAX_LINES} lines.`, `تتسع الفاتورة لـ ${MAX_LINES} أسطر كحد أقصى.`) };
+  const off = await discountFor(p, lines, { referral: d.get('referral') === 'on', welcome: d.get('welcome') === 'on' });
+  lines.push(...off);
+  if (lines.length > MAX_LINES) return { message: say(`An invoice holds up to ${MAX_LINES} lines, with the discount.`, `تتسع الفاتورة لـ ${MAX_LINES} أسطر مع الخصم.`) };
   const set = await invoiceSettings(); const net = lines.reduce((n, l) => n + pence(l.amount), 0); const vat = set.vat && Number(set.vatRate) > 0 && d.get('vat') === 'on' ? Math.round(net * Number(set.vatRate) / 100) : 0;
   if (net <= 0) return { message: say('The total must be more than zero.', 'يجب أن يكون المجموع أكبر من صفر.') };
   if (vat) lines.push({ text: `VAT ${Number(set.vatRate)}%`, amount: plainAmount(vat), kind: 'vat' });
@@ -163,6 +167,8 @@ export async function makeInvoice(langIn: string, providerId: string, _: FormSta
         seller: { name: site.legalName, number: site.companyNumber, address: site.registeredOffice || undefined, email: site.email || undefined, phone: site.phone || undefined, vat: set.vat || undefined, bank: set.bank || undefined },
         buyer: { name: p.name, address: p.address ?? undefined, country: p.country, number: p.registrationNumber ?? undefined, contact: p.contactName ?? undefined, email: p.email ?? undefined, phone: p.phone ?? undefined } }).onConflictDoNothing({ target: invoices.id }).returning();
       if (!row) return null;
+      const used = off.flatMap((l) => l.referrals ?? []);
+      if (used.length) { const marked = await tx.update(providers).set({ referralRewardedAt: new Date() }).where(and(inArray(providers.id, used), eq(providers.referredBy, providerId), isNull(providers.referralRewardedAt))).returning({ id: providers.id }); if (marked.length !== used.length) throw new Error('charge taken'); }
       if (kind === 'final') await collect(row, me.user.id, tx);
       await audit({ actorId: me.user.id, action: 'money.invoice_issued', subjectId: providerId, detail: { number: row.number, name: p.name, total: money(net + vat, currency) } }, tx);
       return row;
@@ -204,11 +210,50 @@ export async function cancelInvoice(langIn: string, id: string, _: FormState, d:
     await tx.update(charges).set({ invoiceId: null }).where(and(eq(charges.invoiceId, id), eq(charges.fromInvoice, false)));
     await tx.update(payments).set({ invoiceId: null }).where(eq(payments.invoiceId, id));
     await tx.update(invoices).set({ finalId: null }).where(eq(invoices.finalId, id));
+    // A referral discount can be given again, unless a proforma that is still open carries it.
+    for (const r of i.lines.flatMap((l) => l.referrals ?? [])) { const [kept] = await tx.select({ id: invoices.id }).from(invoices).where(and(eq(invoices.providerId, i.providerId), isNull(invoices.cancelledAt), sql`${invoices.lines} @> ${JSON.stringify([{ referrals: [r] }])}::jsonb`)).limit(1); if (!kept) await tx.update(providers).set({ referralRewardedAt: null }).where(eq(providers.id, r)); }
     await audit({ actorId: me.user.id, action: 'money.invoice_cancelled', subjectId: i.providerId, detail: { number: i.number, reason } }, tx);
     return i;
   });
   fresh(lang);
   return done ? { ok: true } : t.gone;
+}
+
+const MAX_PARTS = 12;
+/** Splits a final invoice into dated payments, or changes them one by one. The amounts always add up to the invoice. */
+export async function saveInstalments(langIn: string, id: string, how: 'split' | 'edit', _: FormState, d: FormData): Promise<FormState> {
+  const lang = asLang(langIn); const say = words(lang); const t = texts(lang); const me = await requireStaff(lang, ['finance']);
+  const [i] = isId(id) ? await db().select().from(invoices).where(and(eq(invoices.id, id), eq(invoices.kind, 'final'), isNull(invoices.cancelledAt))) : [];
+  if (!i) return t.gone;
+  const total = pence(i.total); const errors: Record<string, string> = {}; let parts: { amount: number; dueOn: string }[] = [];
+  if (how === 'split') {
+    const n = Number(field(d, 'count', 2)), first = field(d, 'first', 10), every = Number(field(d, 'every', 2));
+    if (!Number.isInteger(n) || n < 2 || n > MAX_PARTS) errors.count = say('Choose from 2 to 12.', 'اختر من 2 إلى 12.');
+    if (!isDay(first)) errors.first = t.date;
+    if (![1, 2, 3, 6].includes(every)) errors.every = say('Choose how often.', 'اختر الفترة.');
+    if (Object.keys(errors).length) return { errors };
+    const each = Math.floor(total / n); const [y, m, day] = first.split('-').map(Number);
+    // The same day of each month, or its last day when the month is shorter. The first payment takes the odd pence.
+    parts = Array.from({ length: n }, (_x, k) => { const at = m - 1 + k * every, last = new Date(Date.UTC(y, at + 1, 0)).getUTCDate(); return { amount: k ? each : total - each * (n - 1), dueOn: new Date(Date.UTC(y, at, Math.min(day, last))).toISOString().slice(0, 10) }; });
+  } else {
+    for (let k = 1; k <= MAX_PARTS; k++) {
+      const typed = field(d, `amount${k}`, 20), dueOn = field(d, `due${k}`, 10);
+      if (!typed && !dueOn) continue;
+      const amount = readAmount(typed); if (!amount) errors[`amount${k}`] = t.amount; if (!isDay(dueOn)) errors[`due${k}`] = t.date;
+      if (amount && isDay(dueOn)) parts.push({ amount, dueOn });
+    }
+    if (Object.keys(errors).length) return { errors };
+    const sum = parts.reduce((n, x) => n + x.amount, 0);
+    if (parts.length && sum !== total) return { message: say(`These add up to ${money(sum, i.currency)}, and the invoice is ${money(total, i.currency)}.`, `مجموع الأقساط ${money(sum, i.currency, 'ar')}، ومبلغ الفاتورة ${money(total, i.currency, 'ar')}.`) };
+  }
+  await db().transaction(async (tx) => {
+    await tx.select({ id: invoices.id }).from(invoices).where(eq(invoices.id, id)).for('update');
+    await tx.delete(instalments).where(eq(instalments.invoiceId, id));
+    if (parts.length) await tx.insert(instalments).values(parts.map((x) => ({ invoiceId: id, amount: plainAmount(x.amount), dueOn: x.dueOn })));
+    await audit({ actorId: me.user.id, action: 'money.instalments', subjectId: i.providerId, detail: { number: i.number, payments: parts.length } }, tx);
+  });
+  fresh(lang);
+  return { ok: true, message: parts.length ? say('Saved. The company sees these dates.', 'تم الحفظ. ترى الشركة هذه المواعيد.') : say('The instalments were removed.', 'أُزيلت الأقساط.') };
 }
 
 /** Bank details appear on every invoice, so only someone with full access changes them. */

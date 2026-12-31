@@ -7,13 +7,15 @@ import { redirect } from 'next/navigation';
 import { serviceBySlug } from '@/content/services';
 import { isCountry } from '@/content/countries';
 import { db } from '@/db';
-import { accreditationRecords, certificateBatches, charges, invoices, organisations, payments, providerFiles, providers, providerSignatures } from '@/db/schema';
+import { accreditationRecords, agreements, certificateBatches, charges, conversations, courseRequests, designs, invoices, messages, organisations, payments, providerFiles, providers, providerSignatures, sessionsOnOffer } from '@/db/schema';
+import { usedCourses } from '@/lib/charging';
 import { requireFull } from '@/lib/access';
 import { audit } from '@/lib/audit';
 import { field, isEmail, webAddress, words, type FormState } from '@/lib/form';
 import { asLang } from '@/lib/i18n';
 import { accreditedValues, tellAccredited } from '@/lib/providers';
 import { cleanReference } from '@/lib/records';
+import { readSale } from '@/lib/sale';
 
 const isId = (v: string) => /^[0-9a-f-]{36}$/.test(v);
 const isDay = (v: string) => /^\d{4}-\d{2}-\d{2}$/.test(v) && !Number.isNaN(Date.parse(v)) && new Date(v).toISOString().startsWith(v);
@@ -54,9 +56,11 @@ export async function removeProvider(langIn: string, id: string, _: FormState): 
   if (used) return { message: say('This provider has accredited activities, so it cannot be deleted. Hide it from the directory instead.', 'لهذا المزوّد أنشطة معتمدة، فلا يمكن حذفه. يمكنك إخفاؤه من الدليل.') };
   const [p] = await db().select().from(providers).where(eq(providers.id, id));
   const [file] = await db().select({ id: providerFiles.id }).from(providerFiles).where(eq(providerFiles.providerId, id)).limit(1);
-  const used2 = (await Promise.all([charges, invoices, payments, providerSignatures].map((t) => db().select({ id: t.id }).from(t).where(eq(t.providerId, id)).limit(1)))).some((l) => l.length);
+  const used2 = (await Promise.all([charges, invoices, payments, providerSignatures, agreements, designs, courseRequests].map((t) => db().select({ id: t.id }).from(t).where(eq(t.providerId, id)).limit(1)))).some((l) => l.length);
   if (p?.organisationId || file || used2) return { message: say('This provider has an account, files or money records, so it cannot be deleted. Mark it as not active instead.', 'لهذا المزوّد حساب أو ملفات أو سجلات مالية، فلا يمكن حذفه. يمكنك جعله غير نشط.') };
   await db().transaction(async (tx) => {
+    await tx.delete(messages).where(eq(messages.providerId, id));
+    await tx.delete(conversations).where(eq(conversations.providerId, id));
     const [row] = await tx.delete(providers).where(eq(providers.id, id)).returning();
     if (row) await audit({ actorId: me.user.id, action: 'provider.deleted', subjectId: id, detail: { name: row.name } }, tx);
   });
@@ -80,8 +84,11 @@ export async function saveRecord(langIn: string, id: string | null, _: FormState
   if (!isDay(expiresOn)) errors.expiresOn = say('Choose a date.', 'اختر التاريخ.'); else if (isDay(issuedOn) && expiresOn <= issuedOn) errors.expiresOn = say('This must be after the issue date.', 'يجب أن يكون بعد تاريخ الإصدار.');
   if (!status) errors.status = say('Choose a status.', 'اختر الحالة.');
   if (!id && d.get('decided') !== 'on') errors.decided = say('Only add activities that have an approval decision.', 'أضف الأنشطة التي صدر لها قرار بالموافقة فقط.');
+  const most = latin(field(d, 'certLimit', 10)); if (most && !/^\d{1,6}$/.test(most)) errors.certLimit = say('Enter a whole number, or leave it empty.', 'أدخل عدداً صحيحاً أو اترك الخانة فارغة.');
+  const sale = readSale(d, lang); Object.assign(errors, sale.errors);
   if (!status || !provider || Object.keys(errors).length) return { errors, message: say('Some details need correcting.', 'بعض البيانات تحتاج إلى تصحيح.') };
-  const values = { reference, title, category, providerId, deliveryMode: field(d, 'deliveryMode', 120) || null, cpdHours: hours || null, issuedOn, expiresOn, status };
+  if (!id && provider.courseLimit !== null && (await usedCourses(provider)) >= provider.courseLimit) return { errors: { providerId: say(`This company has used all ${provider.courseLimit} courses in its plan. Raise the number in its file first.`, `استخدمت هذه الشركة كل دورات باقتها (${provider.courseLimit}). ارفع العدد في ملفها أولاً.`) } };
+  const values = { reference, title, category, providerId, deliveryMode: field(d, 'deliveryMode', 120) || null, cpdHours: hours || null, issuedOn, expiresOn, status, certLimit: most ? Number(most) : null, ...sale.values };
   let saved: typeof accreditationRecords.$inferSelect | undefined;
   try {
     saved = await db().transaction(async (tx) => {
@@ -119,6 +126,7 @@ export async function removeRecord(langIn: string, id: string, _: FormState, d: 
   const [used] = await db().select({ id: certificateBatches.id }).from(certificateBatches).where(eq(certificateBatches.recordId, id)).limit(1);
   if (used) return { message: say('Certificates were issued for this course, so it cannot be deleted. Mark it as withdrawn instead.', 'صدرت شهادات لهذه الدورة، فلا يمكن حذفها. اجعل حالتها «مسحوب».') };
   await db().transaction(async (tx) => {
+    await tx.delete(sessionsOnOffer).where(eq(sessionsOnOffer.recordId, id));
     await tx.delete(accreditationRecords).where(eq(accreditationRecords.id, id));
     await audit({ actorId: me.user.id, action: 'record.deleted', subjectId: id, detail: { reference: row.reference, title: row.title, category: row.category, issuedOn: row.issuedOn, expiresOn: row.expiresOn, status: row.status } }, tx);
   });

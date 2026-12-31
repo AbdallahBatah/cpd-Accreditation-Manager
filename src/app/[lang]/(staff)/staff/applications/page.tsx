@@ -10,6 +10,8 @@ import { requireStaff } from '@/lib/access';
 import { statusText, type Status } from '@/lib/applications';
 import { words } from '@/lib/form';
 import { ownerChoices, staffList } from '@/lib/owners';
+import { applicationFilter } from '@/lib/filters';
+import { ExportLinks } from '@/components/ExportLinks';
 import { one, read, type PageParams } from '@/lib/page';
 import { stamp } from '@/lib/stamp';
 import { staffTitle } from '@/lib/staff-pages';
@@ -22,12 +24,7 @@ export default async function Page({ params, searchParams }: PageParams) {
   const shown = applicationStatus.enumValues.filter((s) => s !== 'draft');
   const first: Status = roles.includes('administration') ? 'submitted' : 'awaiting_quote';
   const s = await searchParams; const wanted = one(s.status); const path = `/${lang}/staff/applications`;
-  const f = { q: one(s.q).trim().slice(0, 80), category: one(s.category), owner: one(s.owner).slice(0, 60), country: one(s.country) }; const page = pageOf(one(s.page)); const category = pick(f.category, services.map((x) => x.slug));
-  const status = shown.find((s) => s === wanted) ?? first;
-  const matches = and(
-    f.q ? or(ilike(organisations.legalName, likeText(f.q)), sql`${applications.number}::text = ${f.q.replace(/^#/, '')}`) : undefined,
-    !category ? undefined : sql`exists (select 1 from application_activities x where x.application_id = ${applications.id} and x.category = ${category} and x.removed_at is null)`,
-    f.owner === 'none' ? isNull(providers.ownerId) : f.owner ? eq(providers.ownerId, f.owner === 'me' ? user.id : f.owner) : undefined, isCountry(f.country) ? eq(organisations.country, f.country) : undefined);
+  const { f, category, matches } = applicationFilter(s, user.id); const page = pageOf(one(s.page)); const status = shown.find((x) => x === wanted) ?? first;
   const [counts, staff, places] = await Promise.all([
     db().select({ s: applications.status, n: count() }).from(applications).innerJoin(organisations, eq(organisations.id, applications.organisationId)).leftJoin(providers, eq(providers.organisationId, organisations.id)).where(matches).groupBy(applications.status),
     staffList(), db().selectDistinct({ c: organisations.country }).from(organisations)]);
@@ -42,6 +39,7 @@ export default async function Page({ params, searchParams }: PageParams) {
         { name: 'q', label: say('Company or application number', 'اسم الشركة أو رقم الطلب'), value: f.q }, { name: 'category', label: say('Category', 'الفئة'), value: category ?? '', options: services.map((x) => [x.slug, x.name[lang]]) },
         { name: 'owner', label: say('Responsible staff', 'الموظف المسؤول'), value: f.owner, options: [['me', say('Me', 'أنا')], ['none', say('Nobody', 'لا أحد')], ...ownerChoices(staff, f.owner)] },
         { name: 'country', label: say('Country', 'البلد'), value: f.country, options: places.map(({ c }): [string, string] => [c, countryName(c, lang)]).sort((a, b) => a[1].localeCompare(b[1], lang)) }]} />
+      <ExportLinks lang={lang} list="applications" query={{ status, ...f }} />
       {!rows.length ? <p>{say('Nothing here.', 'لا يوجد شيء هنا.')}</p> : (
         <div className="scroll" tabIndex={0} role="region" aria-label={say('Applications', 'الطلبات')}><table>
           <thead><tr><th>{say('Number', 'الرقم')}</th><th>{say('Client', 'العميل')}</th><th>{say('Activities', 'الأنشطة')}</th><th>{say('Responsible', 'المسؤول')}</th><th>{say('Last change', 'آخر تغيير')}</th></tr></thead>

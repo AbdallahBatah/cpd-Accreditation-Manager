@@ -1,7 +1,7 @@
 import 'server-only';
 import { and, asc, desc, eq, inArray, isNull, sql } from 'drizzle-orm';
 import { db } from '@/db';
-import { chargeKind, charges, invoices, memberships, paymentMethod, payments, providers, siteSettings, staffMembers } from '@/db/schema';
+import { chargeKind, charges, instalments, invoices, memberships, paymentMethod, payments, providers, siteSettings, staffMembers } from '@/db/schema';
 import { current } from './access';
 import type { Lang, T } from './i18n';
 import { today } from './providers';
@@ -29,15 +29,29 @@ export function readAmount(v: string, minus = false) {
 
 export type InvoiceState = 'cancelled' | 'replaced' | 'proforma' | 'paid' | 'overdue' | 'part' | 'unpaid';
 export const stateText: Record<InvoiceState, T> = { cancelled: x('Cancelled', 'ملغاة'), replaced: x('Final invoice issued', 'صدرت الفاتورة النهائية'), proforma: x('Proforma', 'مبدئية'), paid: x('Paid', 'مدفوعة'), overdue: x('Overdue', 'متأخرة'), part: x('Partly paid', 'مدفوعة جزئياً'), unpaid: x('Not paid', 'غير مدفوعة') };
-export const invoiceState = (i: Invoice, paid: number): InvoiceState => (i.cancelledAt ? 'cancelled' : i.kind === 'proforma' ? (i.finalId ? 'replaced' : 'proforma') : paid >= pence(i.total) ? 'paid' : i.dueOn && i.dueOn < today() ? 'overdue' : paid > 0 ? 'part' : 'unpaid');
+/** `late` is whether anything on it should already have been paid. */
+export const invoiceState = (i: Invoice, paid: number, late = !!i.dueOn && i.dueOn < today() && paid < pence(i.total)): InvoiceState => (i.cancelledAt ? 'cancelled' : i.kind === 'proforma' ? (i.finalId ? 'replaced' : 'proforma') : paid >= pence(i.total) ? 'paid' : late ? 'overdue' : paid > 0 ? 'part' : 'unpaid');
 // Written out in full: inside a query on one table the library drops table names, and "id" would then mean the payment.
 export const paidOf = sql<string>`(select coalesce(sum(pp.amount), 0) from provider_payments pp where pp.invoice_id = "provider_invoices"."id" and pp.voided_at is null)`;
 
+/** What should have been paid by now: the instalments that have come due, or the whole invoice once its date has passed. */
+export const lateSql = (now: string) => sql<boolean>`(case when exists (select 1 from invoice_instalments ii where ii.invoice_id = "provider_invoices"."id")
+  then coalesce((select sum(ii.amount) from invoice_instalments ii where ii.invoice_id = "provider_invoices"."id" and ii.due_on < ${now}), 0) > ${paidOf}
+  else coalesce("provider_invoices"."due_on" < ${now}, false) and ${paidOf} < "provider_invoices"."total" end)`;
+export type Part = { invoiceId: string; id: string; amount: string; dueOn: string };
+/** Which instalments are covered by what was paid, oldest first. */
+export function planOf(parts: Part[], paid: number) {
+  let left = paid; const now = today();
+  return [...parts].sort((a, b) => a.dueOn.localeCompare(b.dueOn)).map((p) => { const need = pence(p.amount), got = Math.min(left, need); left -= got; return { ...p, need, got, state: got >= need ? 'paid' as const : p.dueOn < now ? 'late' as const : 'open' as const }; });
+}
+
 export type Balance = { currency: string; fee: number; total: number; paid: number; late: number; owed: number };
 /** What each currency adds up to. `late` is what should already have been paid. */
-export function balances(list: Pick<Charge, 'kind' | 'amount' | 'currency' | 'dueOn'>[], got: Pick<Payment, 'amount' | 'currency'>[]): Balance[] {
+export function balances(list: Pick<Charge, 'kind' | 'amount' | 'currency' | 'dueOn' | 'invoiceId'>[], got: Pick<Payment, 'amount' | 'currency'>[], parts: Part[] = []): Balance[] {
   const by = new Map<string, Balance>(); const of = (c: string) => by.get(c) ?? by.set(c, { currency: c, fee: 0, total: 0, paid: 0, late: 0, owed: 0 }).get(c)!; const now = today();
-  for (const c of list) { const b = of(c.currency); const p = pence(c.amount); b.total += p; if (c.kind === 'accreditation' || c.kind === 'renewal') b.fee += p; if (c.dueOn && c.dueOn < now) b.late += p; }
+  // An invoice paid in instalments is late only by the instalments that have come due.
+  const planned = new Set(parts.map((x) => x.invoiceId)); const counted = new Set<string>();
+  for (const c of list) { const b = of(c.currency); const p = pence(c.amount); b.total += p; if (c.kind === 'accreditation' || c.kind === 'renewal') b.fee += p; if (c.invoiceId && planned.has(c.invoiceId)) { if (!counted.has(c.invoiceId)) { counted.add(c.invoiceId); b.late += parts.filter((x) => x.invoiceId === c.invoiceId && x.dueOn < now).reduce((n, x) => n + pence(x.amount), 0); } } else if (c.dueOn && c.dueOn < now) b.late += p; }
   for (const g of got) of(g.currency).paid += pence(g.amount);
   for (const b of by.values()) { b.owed = b.total - b.paid; b.late = Math.max(0, Math.min(b.owed, b.late - b.paid)); }
   return [...by.values()].sort((a, b) => b.total - a.total);
@@ -46,14 +60,16 @@ export function balances(list: Pick<Charge, 'kind' | 'amount' | 'currency' | 'du
 type Reader = Pick<ReturnType<typeof db>, 'select'>;
 /** Everything about one provider's money. */
 export async function moneyOf(providerId: string, tx: Reader = db()) {
-  const [list, bills, got] = await Promise.all([
+  const [list, bills, got, parts] = await Promise.all([
     tx.select().from(charges).where(and(eq(charges.providerId, providerId), isNull(charges.removedAt))).orderBy(asc(charges.createdAt)),
     tx.select().from(invoices).where(eq(invoices.providerId, providerId)).orderBy(desc(invoices.createdAt)),
     tx.select().from(payments).where(eq(payments.providerId, providerId)).orderBy(desc(payments.paidOn), desc(payments.createdAt)),
+    tx.select({ id: instalments.id, invoiceId: instalments.invoiceId, amount: instalments.amount, dueOn: instalments.dueOn }).from(instalments).innerJoin(invoices, eq(invoices.id, instalments.invoiceId)).where(eq(invoices.providerId, providerId)),
   ]);
   const valid = got.filter((p) => !p.voidedAt); const paid = new Map<string, number>();
   for (const p of valid) if (p.invoiceId) paid.set(p.invoiceId, (paid.get(p.invoiceId) ?? 0) + pence(p.amount));
-  return { charges: list, invoices: bills.map((i) => ({ ...i, paid: paid.get(i.id) ?? 0, state: invoiceState(i, paid.get(i.id) ?? 0) })), payments: got, balances: balances(list, valid) };
+  const bill = (i: Invoice) => { const p = paid.get(i.id) ?? 0, plan = planOf(parts.filter((x) => x.invoiceId === i.id), p); return { ...i, paid: p, plan, state: plan.length ? invoiceState(i, p, plan.some((x) => x.state === 'late')) : invoiceState(i, p) }; };
+  return { charges: list, invoices: bills.map(bill), payments: got, balances: balances(list, valid, parts) };
 }
 export type Money = Awaited<ReturnType<typeof moneyOf>>;
 

@@ -1,7 +1,7 @@
 import 'server-only';
-import { asc, count, eq, isNotNull, ne, and } from 'drizzle-orm';
+import { asc, count, eq, isNotNull, isNull, ne, and } from 'drizzle-orm';
 import { db } from '@/db';
-import { enquiries, providers, staffMembers, users } from '@/db/schema';
+import { enquiries, providers, staffMembers, tasks, users } from '@/db/schema';
 
 /** Staff who can look after a company or an enquiry. A system manager alone sees no client work, so is not one of them. */
 export async function staffList() {
@@ -14,9 +14,10 @@ export const ownerChoices = (list: Staff, now?: string | null): [string, string]
 
 /** How many companies and unfinished enquiries each person looks after. */
 export async function workCounts() {
-  const [companies, messages] = await Promise.all([
+  const [companies, messages, jobs] = await Promise.all([
     db().select({ id: providers.ownerId, n: count() }).from(providers).where(isNotNull(providers.ownerId)).groupBy(providers.ownerId),
     db().select({ id: enquiries.ownerId, n: count() }).from(enquiries).where(and(isNotNull(enquiries.ownerId), ne(enquiries.status, 'closed'))).groupBy(enquiries.ownerId),
+    db().select({ id: tasks.assigneeId, n: count() }).from(tasks).where(and(isNotNull(tasks.assigneeId), isNull(tasks.doneAt))).groupBy(tasks.assigneeId),
   ]);
-  return (id: string) => ({ companies: companies.find((c) => c.id === id)?.n ?? 0, enquiries: messages.find((c) => c.id === id)?.n ?? 0 });
+  return (id: string) => ({ companies: companies.find((c) => c.id === id)?.n ?? 0, enquiries: messages.find((c) => c.id === id)?.n ?? 0, tasks: jobs.find((c) => c.id === id)?.n ?? 0 });
 }

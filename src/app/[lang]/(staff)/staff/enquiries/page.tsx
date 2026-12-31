@@ -8,6 +8,8 @@ import { enquiries, enquiryKind, enquiryStatus, providers } from '@/db/schema';
 import { requireStaff } from '@/lib/access';
 import { words } from '@/lib/form';
 import { ownerChoices, staffList } from '@/lib/owners';
+import { enquiryFilter } from '@/lib/filters';
+import { ExportLinks } from '@/components/ExportLinks';
 import { one, read, type PageParams } from '@/lib/page';
 import { addDays } from '@/lib/providers';
 import { mayRead, salesKinds } from '@/lib/roles';
@@ -19,14 +21,9 @@ export default async function Page({ params, searchParams }: PageParams) {
   const { lang } = await read(params); const say = words(lang);
   const { roles, user } = await requireStaff(lang, ['sales', 'administration']);
   const query = await searchParams;
-  const status = enquiryStatus.enumValues.find((s) => s === one(query.status)) ?? (one(query.status) === 'all' ? 'all' : 'new'); const path = `/${lang}/staff/enquiries`;
-  const f = { q: one(query.q).trim().slice(0, 80), kind: one(query.kind), owner: one(query.owner).slice(0, 60), from: isDay(one(query.from)), to: isDay(one(query.to)) }; const page = pageOf(one(query.page)); const kind = pick(f.kind, enquiryKind.enumValues);
+  const { f, status, kind, where } = enquiryFilter(query, roles, user.id); const page = pageOf(one(query.page)); const path = `/${lang}/staff/enquiries`;
   const states: Record<string, string> = { new: say('New', 'جديد'), in_progress: say('In progress', 'قيد المتابعة'), closed: say('Closed', 'مغلق') };
   const kinds: Record<string, string> = { quotation: say('Quotation', 'عرض سعر'), question: say('Question', 'سؤال'), renewal: say('Renewal or change', 'تجديد أو تغيير'), record: say('Record or claim', 'سجل أو ادعاء'), complaint: say('Complaint', 'شكوى'), appeal: say('Appeal', 'تظلّم'), privacy: say('Personal data', 'بيانات شخصية') };
-  const where = and(status === 'all' ? undefined : eq(enquiries.status, status), roles.includes('administration') ? undefined : inArray(enquiries.kind, [...salesKinds]), kind && eq(enquiries.kind, kind),
-    f.q ? or(...[enquiries.name, enquiries.email, enquiries.organisation, enquiries.message].map((c) => ilike(c, likeText(f.q)))) : undefined,
-    f.owner === 'none' ? isNull(enquiries.ownerId) : f.owner ? eq(enquiries.ownerId, f.owner === 'me' ? user.id : f.owner) : undefined,
-    f.from ? gte(enquiries.createdAt, new Date(f.from)) : undefined, f.to ? lt(enquiries.createdAt, new Date(addDays(f.to, 1))) : undefined);
   const [rows, [all], staff] = await Promise.all([
     db().select({ e: enquiries, referrer: providers.name }).from(enquiries).leftJoin(providers, eq(providers.referralCode, enquiries.referral)).where(where).orderBy(desc(enquiries.createdAt), desc(enquiries.id)).limit(PER_PAGE).offset((page - 1) * PER_PAGE),
     db().select({ n: count() }).from(enquiries).where(where), staffList()]);
@@ -38,7 +35,7 @@ export default async function Page({ params, searchParams }: PageParams) {
         { name: 'q', label: say('Name, email, company or words', 'الاسم أو البريد أو الشركة أو كلمة'), value: f.q }, { name: 'kind', label: say('Subject', 'الموضوع'), value: kind ?? '', options: Object.entries(kinds).filter(([k]) => mayRead(roles, k)) },
         { name: 'owner', label: say('Responsible staff', 'الموظف المسؤول'), value: f.owner, options: [['me', say('Me', 'أنا')], ['none', say('Nobody', 'لا أحد')], ...ownerChoices(staff, f.owner)] },
         { name: 'from', label: say('From', 'من تاريخ'), value: f.from, type: 'date' }, { name: 'to', label: say('To', 'إلى تاريخ'), value: f.to, type: 'date' }]} />
-      <p className="muted" role="status">{say(`Messages found: ${all.n}`, `عدد الرسائل: ${all.n}`)}</p>
+      <p className="muted" role="status">{say(`Messages found: ${all.n}`, `عدد الرسائل: ${all.n}`)}</p><ExportLinks lang={lang} list="enquiries" query={{ status, ...f }} />
       {!rows.length && <p>{say('Nothing here.', 'لا يوجد شيء هنا.')}</p>}
       {rows.map(({ e: r, referrer }) => (
         <article className="group" key={r.id}>
