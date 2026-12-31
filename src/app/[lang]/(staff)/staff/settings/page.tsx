@@ -1,4 +1,4 @@
-import { saveAccountsMode, saveContact } from '@/actions/content';
+import { saveAccountsMode, saveContact, sendTest } from '@/actions/content';
 import { ActionForm, Field } from '@/components/ActionForm';
 import { requireStaff } from '@/lib/access';
 import { accountsMode } from '@/lib/accounts';
@@ -33,7 +33,7 @@ export default async function Page({ params }: PageParams) {
         {full ? <ActionForm action={saveAccountsMode.bind(null, lang)} submit={say('Save', 'حفظ')} busy="…"><div className="choices" style={{ marginBottom: '1.3rem' }}>{modes.map(([v, name, text]) => <label key={v} className="choice"><input type="radio" name="accounts" value={v} defaultChecked={mode === v} disabled={v === 'open' && !mailReady()} /><span><b>{name}</b><br />{text}</span></label>)}</div></ActionForm>
           : <p>{modes.find(([v]) => v === mode)?.[1]}. {say('Only someone with full access can change this.', 'لا يغيّر هذا إلا من يملك الصلاحية الكاملة.')}</p>}</div>
       <div className="group"><h2>{say('Services', 'الخدمات')}</h2><ul className="plain-list">
-        <li><b>{say('Sending email', 'إرسال البريد')}</b>: {mailReady() ? say('set up', 'مُعدّ') : say('not set up. Links are shared by copying, WhatsApp or your own email.', 'غير مُعدّ. تُرسل الروابط بالنسخ أو واتساب أو بريدك الخاص.')}</li>
+        <li><b>{say('Sending email', 'إرسال البريد')}</b>: {mailReady() ? say('set up', 'مُعدّ') : say('not set up. Links are shared by copying, WhatsApp or your own email.', 'غير مُعدّ. تُرسل الروابط بالنسخ أو واتساب أو بريدك الخاص.')}{mailReady() && <ActionForm compact action={sendTest.bind(null, lang)} submit={say('Send me a test message', 'أرسل لي رسالة تجربة')} busy="…" className="btn line" />}</li>
         <li><b>{say('Checking uploaded files', 'فحص الملفات المرفوعة')}</b>: {scanReady() ? say('set up', 'مُعدّ') : say('not set up, so clients cannot upload files yet.', 'غير مُعدّ، ولذلك لا يستطيع العملاء رفع الملفات بعد.')}</li>
       </ul></div>
     </div></section>

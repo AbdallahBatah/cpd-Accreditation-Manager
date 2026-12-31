@@ -12,14 +12,17 @@ import { isId } from '@/lib/applications';
 import { words } from '@/lib/form';
 import { read, type PageParams } from '@/lib/page';
 import { stamp } from '@/lib/stamp';
+import { StageTag } from '@/components/ProviderParts';
+import { providerOf } from '@/lib/providers';
 import { staffTitle } from '@/lib/staff-pages';
 
 export const generateMetadata = staffTitle('/clients');
 export default async function Page({ params }: PageParams<{ id: string }>) {
   const { lang } = await read(params); const { id } = await params; const say = words(lang);
-  const { roles } = await requireStaff(lang, ['sales', 'finance', 'administration']);
+  const { roles, full } = await requireStaff(lang, ['sales', 'finance', 'administration']);
   const [org] = isId(id) ? await db().select().from(organisations).where(eq(organisations.id, id)) : [];
   if (!org) notFound();
+  const provider = full ? await providerOf(id) : null;
   const manage = roles.includes('administration'); const company = org.kind === 'organisation'; const optional = say('(optional)', '(اختياري)');
   const people = await db().select({ u: users, m: memberships }).from(memberships).innerJoin(users, eq(users.id, memberships.userId)).where(and(eq(memberships.organisationId, id), isNull(memberships.revokedAt))).orderBy(asc(memberships.createdAt));
   const sent = (await db().select().from(applications).where(eq(applications.organisationId, id)).orderBy(desc(applications.createdAt)).limit(50)).filter((a) => a.status !== 'draft');
@@ -31,6 +34,7 @@ export default async function Page({ params }: PageParams<{ id: string }>) {
       <p><Link href={`/${lang}/staff/clients`}>{say('All client accounts', 'كل حسابات العملاء')}</Link></p>
       <h1 className="acct-title"><bdi>{org.legalName}</bdi></h1>
       <p className="muted">{company ? say('Organisation', 'مؤسسة') : say('Individual', 'فرد')}. {say('Opened ', 'فُتح في ')}{stamp(org.createdAt, lang)}</p>
+      {provider && <p style={{ marginBottom: '1.6rem' }}><StageTag p={provider} lang={lang} /> <Link href={`/${lang}/staff/providers/${provider.id}`}>{say('Status, courses and certificates', 'الحالة والدورات والشهادات')}</Link></p>}
       {people.map(({ u, m }) => (
         <article className="group" key={u.id}>
           <div className="stack"><h2><bdi>{u.name}</bdi></h2><p><bdi>{u.email}</bdi></p><p className="muted">{names[m.role]}{m.jobTitle && <>, <bdi>{m.jobTitle}</bdi></>}<br />{u.disabledAt ? say('Access removed', 'أُلغي الوصول') : u.emailVerified ? say('Active', 'نشط') : say('Has not opened the account yet', 'لم يفعّل الحساب بعد')}</p></div>

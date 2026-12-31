@@ -1,6 +1,8 @@
 import { sql } from 'drizzle-orm';
-import { boolean, customType, date, index, integer, jsonb, numeric, pgEnum, pgTable, text, timestamp, uniqueIndex, uuid } from 'drizzle-orm/pg-core';
+import { type AnyPgColumn, boolean, customType, date, index, integer, jsonb, numeric, pgEnum, pgTable, text, timestamp, uniqueIndex, uuid } from 'drizzle-orm/pg-core';
 
+const bytea = customType<{ data: Buffer }>({ dataType: () => 'bytea' });
+export const orgKind = pgEnum('org_kind', ['organisation', 'individual']);
 export const enquiryKind = pgEnum('enquiry_kind', ['quotation', 'question', 'renewal', 'record', 'complaint', 'appeal', 'privacy']);
 export const enquiryStatus = pgEnum('enquiry_status', ['new', 'in_progress', 'closed']);
 export const recordStatus = pgEnum('record_status', ['active', 'suspended', 'withdrawn', 'expired']);
@@ -24,6 +26,12 @@ export const enquiries = pgTable(
   (t) => [index('enquiries_email_created_idx').on(t.email, t.createdAt)],
 );
 
+// Where a provider stands. The company's earlier program used the same steps.
+export const providerStage = pgEnum('provider_stage', ['applied', 'pending_payment', 'active', 'accredited', 'suspended', 'rejected']);
+export const providerPayment = pgEnum('provider_payment', ['due', 'paid']);
+export const providerBilling = pgEnum('provider_billing', ['free', 'per_certificate', 'per_batch']);
+export const certificateStatus = pgEnum('certificate_status', ['issued', 'replaced', 'revoked']);
+
 export const providers = pgTable('providers', {
   id: uuid('id').primaryKey().defaultRandom(),
   name: text('name').notNull(),
@@ -32,6 +40,20 @@ export const providers = pgTable('providers', {
   website: text('website'),
   // A provider appears in the public directory only after it has agreed to be listed.
   listed: boolean('listed').notNull().default(false),
+  // The client account that signs in for this provider.
+  organisationId: uuid('organisation_id').unique().references((): AnyPgColumn => organisations.id),
+  kind: orgKind('kind').notNull().default('organisation'),
+  stage: providerStage('stage').notNull().default('applied'),
+  active: boolean('active').notNull().default(true),
+  payment: providerPayment('payment').notNull().default('due'),
+  billing: providerBilling('billing').notNull().default('free'),
+  number: text('number').unique(),
+  accreditedOn: date('accredited_on'),
+  accreditedUntil: date('accredited_until'),
+  contactName: text('contact_name'),
+  email: text('email'),
+  phone: text('phone'),
+  notes: text('notes'),
   createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
 });
 
@@ -53,12 +75,68 @@ export const accreditationRecords = pgTable(
   (t) => [index('records_provider_idx').on(t.providerId)],
 );
 
+// One form sent once. Sending the same form again finds the same batch, so nothing is issued twice.
+export const certificateBatches = pgTable('certificate_batches', {
+  id: uuid('id').primaryKey(),
+  providerId: uuid('provider_id').notNull().references(() => providers.id),
+  recordId: uuid('record_id').notNull().references(() => accreditationRecords.id),
+  issuedBy: text('issued_by').notNull().references((): AnyPgColumn => users.id),
+  skipped: integer('skipped').notNull().default(0),
+  createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+}, (t) => [index('certificate_batches_provider_idx').on(t.providerId)]);
+
+// Title, provider and reference are copied in, so a certificate always shows what was true when it was issued.
+// Not called "certificates", because the earlier program has a table with that name.
+export const certificates = pgTable('learner_certificates', {
+  id: uuid('id').primaryKey().defaultRandom(),
+  number: text('number').notNull().unique(),
+  batchId: uuid('batch_id').notNull().references(() => certificateBatches.id),
+  providerId: uuid('provider_id').notNull().references(() => providers.id),
+  recordId: uuid('record_id').notNull().references(() => accreditationRecords.id),
+  learner: text('learner').notNull(),
+  hours: numeric('hours', { precision: 6, scale: 2 }),
+  title: text('title').notNull(),
+  provider: text('provider').notNull(),
+  reference: text('reference').notNull(),
+  completedOn: date('completed_on').notNull(),
+  issuedOn: date('issued_on').notNull(),
+  status: certificateStatus('status').notNull().default('issued'),
+  statusReason: text('status_reason'),
+  statusAt: timestamp('status_at', { withTimezone: true }),
+  replacedBy: text('replaced_by'),
+  paid: boolean('paid').notNull().default(true),
+  createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+}, (t) => [index('learner_certificates_provider_idx').on(t.providerId, t.createdAt), index('learner_certificates_record_idx').on(t.recordId), index('learner_certificates_batch_idx').on(t.batchId)]);
+
+// Logos, signed agreements and library documents.
+export const providerFileKind = pgEnum('provider_file_kind', ['logo', 'agreement', 'resource']);
+export const providerFiles = pgTable('provider_files', {
+  id: uuid('id').primaryKey().defaultRandom(),
+  kind: providerFileKind('kind').notNull(),
+  // Library documents belong to nobody.
+  providerId: uuid('provider_id').references(() => providers.id),
+  title: text('title').notNull(),
+  titleAr: text('title_ar'),
+  description: text('description'),
+  name: text('name').notNull(),
+  mime: text('mime').notNull(),
+  size: integer('size').notNull(),
+  // A new logo waits until staff have looked at it.
+  approved: boolean('approved').notNull().default(true),
+  uploadedBy: text('uploaded_by').notNull().references((): AnyPgColumn => users.id),
+  createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+}, (t) => [index('provider_files_idx').on(t.kind, t.providerId)]);
+
+export const providerFileData = pgTable('provider_file_data', {
+  fileId: uuid('file_id').primaryKey().references(() => providerFiles.id, { onDelete: 'cascade' }),
+  data: bytea('data').notNull(),
+});
+
 // ---------- Accounts ----------
 
 const at = (name: string) => timestamp(name, { withTimezone: true });
 
 export const userKind = pgEnum('user_kind', ['client', 'staff']);
-export const orgKind = pgEnum('org_kind', ['organisation', 'individual']);
 export const clientRole = pgEnum('client_role', ['owner', 'editor', 'finance', 'reader']);
 export const staffRole = pgEnum('staff_role', ['sales', 'finance', 'administration', 'system']);
 export const tokenPurpose = pgEnum('token_purpose', ['confirm_email', 'reset_password', 'staff_invite', 'client_invite']);
@@ -264,7 +342,6 @@ export const evidenceFiles = pgTable('evidence_files', {
   removedAt: at('removed_at'),
 }, (t) => [index('evidence_activity_idx').on(t.activityId)]);
 
-const bytea = customType<{ data: Buffer }>({ dataType: () => 'bytea' });
 /** File contents live apart so that ordinary queries never load them. Infected files have no row here. */
 export const evidenceData = pgTable('evidence_data', {
   fileId: uuid('file_id').primaryKey().references(() => evidenceFiles.id),

@@ -8,6 +8,7 @@ import { declaration, formFor, latestForm, openCategories } from '@/content/appl
 import { db } from '@/db';
 import { activities, applications, clarifications, evidenceFiles, settlements, submissions } from '@/db/schema';
 import { requireClient } from '@/lib/access';
+import { tellStaff } from '@/lib/mail';
 import { changeAsClient, editable, goTo, isId, mayEdit, maySend, openRequests, progress, readApplication, scopeOf, setStatus, tellOwners, unsent, type Application, type Tx } from '@/lib/applications';
 import { audit } from '@/lib/audit';
 import { field, words, type FormState } from '@/lib/form';
@@ -155,7 +156,7 @@ export async function removeFile(langIn: string, id: string, fileId: string, _: 
 export async function askForQuote(langIn: string, id: string, _: FormState): Promise<FormState> {
   const lang = asLang(langIn);
   const r = await changeAsClient(lang, id, maySend, async (tx, app, me) => {
-    if (app.status === 'awaiting_quote') return;
+    if (app.status === 'awaiting_quote') return 'already' as const;
     if (app.status !== 'draft') return 'locked' as const;
     const [n] = await tx.select({ n: count() }).from(activities).where(and(eq(activities.applicationId, id), isNull(activities.removedAt)));
     if (!n.n) return 'none' as const;
@@ -164,6 +165,7 @@ export async function askForQuote(langIn: string, id: string, _: FormState): Pro
   if (r === 'refused') return refused(lang);
   if (r === 'locked') return locked(lang);
   if (r === 'none') return { message: words(lang)('Add at least one activity first.', 'أضف نشاطاً واحداً على الأقل أولاً.') };
+  if (r !== 'already') after(() => tellStaff('staffQuote', ['sales', 'finance'], `/staff/applications/${id}`));
   fresh(lang, id);
   return goTo(lang, id, '?done=quote');
 }
@@ -236,7 +238,7 @@ export async function sendApplication(langIn: string, id: string, _: FormState, 
   if (r === 'unsettled') return { message: say('The fee is not settled for this set of activities yet.', 'لم تُسوَّ الرسوم بعد لهذه المجموعة من الأنشطة.') };
   if (r === 'incomplete') return { message: say('Some parts are still missing. Complete them, then send.', 'ما زالت بعض الأجزاء ناقصة. أكملها ثم أرسل الطلب.') };
   if (r === 'unanswered') return { message: say('Answer each point we asked about before sending again.', 'أجب عن كل نقطة طلبناها قبل الإرسال مرة أخرى.') };
-  if (r !== 'already') after(() => tellOwners(r, 'appReceived'));
+  if (r !== 'already') after(async () => { await tellOwners(r, 'appReceived'); await tellStaff('staffApplication', ['administration'], `/staff/applications/${r.id}`); });
   fresh(lang, id);
   return goTo(lang, id, '?done=sent');
 }

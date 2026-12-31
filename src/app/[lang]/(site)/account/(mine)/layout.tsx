@@ -11,7 +11,7 @@ export default async function Layout({ children, params }: { children: React.Rea
     <>
       <div className="acct-bar"><div className="wrap">
         <p><b><bdi>{me.organisation.legalName}</bdi></b>{me.organisation.kind === 'organisation' && <span className="muted"> <bdi>{me.user.name}</bdi></span>}</p>
-        <SubNav label={say('Your account', 'حسابك')} items={[[`/${lang}/account`, say('Overview', 'نظرة عامة')], [`/${lang}/account/applications`, say('Applications', 'الطلبات')], [`/${lang}/account/profile`, say('Details', 'البيانات')], [`/${lang}/account/security`, say('Password and devices', 'كلمة المرور والأجهزة')]]} />
+        <SubNav label={say('Your account', 'حسابك')} items={[[`/${lang}/account`, say('Overview', 'نظرة عامة')], [`/${lang}/account/applications`, say('Applications', 'الطلبات')], [`/${lang}/account/certificates`, say('Courses and certificates', 'الدورات والشهادات')], [`/${lang}/account/library`, say('Files and logo', 'الملفات والشعار')], [`/${lang}/account/profile`, say('Details', 'البيانات')], [`/${lang}/account/security`, say('Password and devices', 'كلمة المرور والأجهزة')]]} />
         <form action={signOut.bind(null, lang)}><button className="link-btn">{say('Sign out', 'تسجيل الخروج')}</button></form>
       </div></div>
       {children}

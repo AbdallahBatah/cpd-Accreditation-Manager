@@ -1,5 +1,5 @@
 import 'server-only';
-import { and, asc, eq, exists } from 'drizzle-orm';
+import { and, asc, eq, exists, ne } from 'drizzle-orm';
 import { db } from '@/db';
 import { accreditationRecords as r, providers as p } from '@/db/schema';
 
@@ -27,7 +27,7 @@ export async function findRecord(reference: string) {
 export async function listProviders() {
   const d = db();
   const rows = await d.select().from(p)
-    .where(and(eq(p.listed, true), exists(d.select({ id: r.id }).from(r).where(eq(r.providerId, p.id)))))
+    .where(and(eq(p.listed, true), eq(p.active, true), ne(p.stage, 'suspended'), exists(d.select({ id: r.id }).from(r).where(eq(r.providerId, p.id)))))
     .orderBy(asc(p.name));
   const records = rows.length ? await d.select().from(r) : [];
   return rows.map((row) => ({

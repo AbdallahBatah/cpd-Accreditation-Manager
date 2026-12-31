@@ -915,24 +915,24 @@
    "ar": "أُنهي هذا الاعتماد بقرار رسمي، والنشاط غير معتمد حالياً."
   },
   {
-   "en": "Verify an accreditation",
-   "ar": "التحقق من اعتماد"
+   "en": "Verify a certificate or accreditation",
+   "ar": "التحقق من شهادة أو اعتماد"
   },
   {
-   "en": "Enter the reference printed next to our mark. You will see what was accredited and its status today.",
-   "ar": "أدخل الرقم المرجعي المطبوع بجانب علامتنا لترى ما الذي تم اعتماده وحالته اليوم."
+   "en": "Enter the number printed on the certificate or next to our mark. You will see what it covers and its status today.",
+   "ar": "أدخل الرقم المطبوع على الشهادة أو بجانب علامتنا لترى ما يخصّه وحالته اليوم."
   },
   {
-   "en": "The record confirms the activity, not whether a particular person completed it.",
-   "ar": "يؤكد السجل اعتماد النشاط، ولا يؤكد إكمال شخص معيّن له."
+   "en": "An accreditation number confirms the activity. To confirm that a person completed it, enter the number that starts with CERT.",
+   "ar": "رقم الاعتماد يؤكد اعتماد النشاط. وللتأكد من أن شخصاً أكمله، أدخل الرقم الذي يبدأ بـ CERT."
   },
   {
-   "en": "Where to find the reference",
-   "ar": "أين تجد الرقم المرجعي"
+   "en": "Where to find the number",
+   "ar": "أين تجد الرقم"
   },
   {
-   "en": "It appears beside the International CPD mark on the provider’s course page, brochure or certificate. If there is no reference, ask the provider for it.",
-   "ar": "يظهر بجانب علامة International CPD في صفحة الدورة لدى المزوّد أو كتيّبها أو الشهادة. وإذا لم تجده فاطلبه من المزوّد."
+   "en": "On a certificate, it is at the bottom and starts with CERT. You can also scan the QR code. A course has its own number beside the International CPD mark on the provider’s page or brochure.",
+   "ar": "تجده أسفل الشهادة ويبدأ بـ CERT، ويمكنك أيضاً مسح رمز QR. وللدورة رقم خاص بها بجانب علامة International CPD في صفحة المزوّد أو كتيّبه."
   },
   {
    "en": "We cannot check records right now",
@@ -943,24 +943,64 @@
    "ar": "لا يعني ذلك شيئاً عن الاعتماد نفسه. يرجى المحاولة بعد دقائق."
   },
   {
-   "en": "No record with this reference",
+   "en": "No record with this number",
    "ar": "لا يوجد سجل بهذا الرقم"
   },
   {
-   "en": "Check the reference and try again. If it is printed correctly and still not found, tell us so we can look into it.",
+   "en": "Check the number and try again. If it is printed correctly and still not found, tell us so we can look into it.",
    "ar": "راجع الرقم وحاول مرة أخرى. وإذا كان مطبوعاً بشكل صحيح ولم نجده، فأخبرنا لنتحقق من الأمر."
   },
   {
-   "en": "Report a reference",
-   "ar": "أبلغ عن رقم مرجعي"
+   "en": "Report a number",
+   "ar": "أبلغ عن رقم"
   },
   {
-   "en": "Reference",
-   "ar": "الرقم المرجعي"
+   "en": "Awarded to",
+   "ar": "مُنحت إلى"
+  },
+  {
+   "en": "Certificate number",
+   "ar": "رقم الشهادة"
   },
   {
    "en": "Provider",
    "ar": "الجهة المقدِّمة"
+  },
+  {
+   "en": "CPD hours",
+   "ar": "ساعات CPD"
+  },
+  {
+   "en": "Completed",
+   "ar": "تاريخ الإكمال"
+  },
+  {
+   "en": "Issued",
+   "ar": "تاريخ الإصدار"
+  },
+  {
+   "en": "Accreditation of the course today",
+   "ar": "اعتماد الدورة اليوم"
+  },
+  {
+   "en": "This certificate is genuine. For privacy we show only part of the name: compare it, the course and the dates with the certificate you were given.",
+   "ar": "هذه الشهادة صحيحة. نعرض جزءاً من الاسم فقط حفاظاً على الخصوصية، فقارنه مع اسم الدورة والتواريخ بالشهادة التي لديك."
+  },
+  {
+   "en": "This certificate was replaced by a corrected one. Ask its holder for the new certificate.",
+   "ar": "استُبدلت هذه الشهادة بأخرى مصححة. اطلب الشهادة الجديدة من صاحبها."
+  },
+  {
+   "en": "This certificate was revoked. Do not rely on it.",
+   "ar": "أُلغيت هذه الشهادة، فلا تعتمد عليها."
+  },
+  {
+   "en": "Report something that does not match",
+   "ar": "أبلغ عن شيء غير متطابق"
+  },
+  {
+   "en": "Reference",
+   "ar": "الرقم المرجعي"
   },
   {
    "en": "Category",
@@ -971,24 +1011,12 @@
    "ar": "طريقة التقديم"
   },
   {
-   "en": "CPD hours",
-   "ar": "ساعات CPD"
-  },
-  {
-   "en": "Issued",
-   "ar": "تاريخ الإصدار"
-  },
-  {
    "en": "Valid until",
    "ar": "سارٍ حتى"
   },
   {
    "en": "How to read a record or certificate",
    "ar": "كيف تقرأ السجل أو الشهادة"
-  },
-  {
-   "en": "Report something that does not match",
-   "ar": "أبلغ عن شيء غير متطابق"
   }
  ]
 }

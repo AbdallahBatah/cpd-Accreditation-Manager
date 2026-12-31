@@ -8,6 +8,7 @@ import { headers } from 'next/headers';
 import { redirect } from 'next/navigation';
 import { after } from 'next/server';
 import { isCountry } from '@/content/countries';
+import { addProviderFor } from '@/lib/providers';
 import { db } from '@/db';
 import { consents, credentials, memberships, organisations, sessions, users } from '@/db/schema';
 import { current, requireClient } from '@/lib/access';
@@ -75,7 +76,8 @@ export async function register(langIn: string, _: FormState, d: FormData): Promi
     const [org] = await tx.insert(organisations).values(company
       ? { kind: 'organisation', legalName: v.legalName, country: v.country, registrationNumber: v.noNumber ? null : v.registrationNumber, registrationException: v.noNumber ? v.registrationException : null, website: v.website ? webAddress(v.website) : null }
       : { kind: 'individual', legalName: v.name, country: v.country, linkedin: v.noLinkedin ? null : webAddress(v.linkedin, LINKEDIN), linkedinException: v.noLinkedin ? v.linkedinException : null, instagram: v.instagram ? webAddress(v.instagram, INSTAGRAM) : null },
-    ).returning({ id: organisations.id });
+    ).returning();
+    await addProviderFor(org, tx);
     await tx.insert(memberships).values({ organisationId: org.id, userId: id, role: 'owner', jobTitle: company ? v.jobTitle : null });
     const agreed = { userId: id, version: legalEdition(), language: lang };
     await tx.insert(consents).values([

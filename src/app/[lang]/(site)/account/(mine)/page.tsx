@@ -1,6 +1,8 @@
 import { desc, eq } from 'drizzle-orm';
 import Link from 'next/link';
 import { StatusTag } from '@/components/ApplicationParts';
+import { StageTag } from '@/components/ProviderParts';
+import { day } from '@/components/RecordResult';
 import { Rows } from '@/components/ui';
 import { countryName } from '@/content/countries';
 import { db } from '@/db';
@@ -9,6 +11,7 @@ import { requireClient } from '@/lib/access';
 import { statusText } from '@/lib/applications';
 import { words } from '@/lib/form';
 import { read, type PageParams } from '@/lib/page';
+import { addDays, issueBlock, providerOf, today } from '@/lib/providers';
 
 export const generateMetadata = async ({ params }: PageParams) => ({ title: (await read(params)).ar ? 'حسابي' : 'My account' });
 export default async function Page({ params }: PageParams) {
@@ -16,14 +19,19 @@ export default async function Page({ params }: PageParams) {
   const { user, organisation: o } = await requireClient(lang);
   const [app] = await db().select().from(applications).where(eq(applications.organisationId, o.id)).orderBy(desc(applications.updatedAt)).limit(1);
   const current = app && app.status !== 'cancelled' ? app : null;
+  const p = await providerOf(o.id); const accredited = p?.stage === 'accredited'; const block = p && issueBlock(p); const left = p?.accreditedUntil ?? '';
   return (
     <section className="band sheet"><div className="wrap">
       <h1 className="acct-title">{say(`Welcome, ${user.name}`, `مرحباً ${user.name}`)}</h1>
       <div className="split lean">
         <div className="stack">
           <h2 className="mid">{say('Accreditation', 'الاعتماد')}</h2>
-          <p><span className="status plainly">{say('No active accreditation', 'لا يوجد اعتماد سارٍ')}</span></p>
-          <p>{say('Your email is confirmed and your account is open. That is separate from accreditation, which needs an application and an independent decision.', 'بريدك مؤكد وحسابك مفتوح. وهذا منفصل عن الاعتماد الذي يحتاج إلى طلب وقرار مستقل.')}</p>
+          <p>{p && p.stage !== 'applied' ? <StageTag p={p} lang={lang} /> : <span className="status plainly">{say('No active accreditation', 'لا يوجد اعتماد سارٍ')}</span>}</p>
+          {accredited ? <>
+            <Rows tight rows={[...(p.number ? [[say('Accreditation number', 'رقم الاعتماد'), <bdi key="n">{p.number}</bdi>] as [string, React.ReactNode]] : []), ...(left ? [[say('Valid until', 'سارٍ حتى'), day(left, lang)] as [string, string]] : [])]} />
+            {left && left >= today() && left <= addDays(today(), 60) && <p className="notice">{say('Your accreditation ends soon. ', 'ينتهي اعتمادك قريباً. ')}<Link href={`/${lang}/contact`}>{say('Ask us about renewal', 'تواصل معنا للتجديد')}</Link></p>}
+            {block ? <p className="notice bad">{block[lang]}</p> : <p><Link className="btn" href={`/${lang}/account/certificates`}>{say('Courses and certificates', 'الدورات والشهادات')}</Link></p>}
+          </> : block && (!p.active || p.stage === 'suspended') ? <p className="notice bad">{block[lang]}</p> : <p>{say('Your email is confirmed and your account is open. That is separate from accreditation, which needs an application and an independent decision.', 'بريدك مؤكد وحسابك مفتوح. وهذا منفصل عن الاعتماد الذي يحتاج إلى طلب وقرار مستقل.')}</p>}
         </div>
         <div className="frame"><div className="in stack">
           {current ? <>

@@ -19,7 +19,7 @@ import { staffTitle } from '@/lib/staff-pages';
 export const generateMetadata = staffTitle('/applications');
 export default async function Page({ params }: PageParams<{ id: string }>) {
   const { lang } = await read(params); const say = words(lang); const { id } = await params;
-  const { roles } = await requireStaff(lang, ['sales', 'finance', 'administration']);
+  const { roles, full } = await requireStaff(lang, ['sales', 'finance', 'administration']);
   const all = isId(id) ? await readApplication(id) : null;
   if (!all || all.application.status === 'draft') notFound();
   const { application: a, activities, files, requests, settlement } = all;
@@ -50,6 +50,7 @@ export default async function Page({ params }: PageParams<{ id: string }>) {
         {activities.map((x) => { const p = progress(x, files); const missing = p.questions.length + p.evidence.length; return admin && sent ? (
           <details className="review" key={x.id} open={activities.length === 1}><summary><b><bdi>{x.title}</bdi></b> <span className="muted">{categoryName(x.category, lang)}. {missing ? say(`Missing: ${missing}`, `ناقص: ${missing}`) : say('Nothing missing', 'لا نواقص')}</span></summary><ActivityAnswers activity={x} form={p.form} files={files} lang={lang} /></details>
         ) : <p className="activity" key={x.id}><b><bdi>{x.title}</bdi></b> <span className="muted">{categoryName(x.category, lang)}</span></p>; })}
+        {full && a.status === 'complete' && <div className="notice"><p><b>{say('After the accreditation decision', 'بعد صدور قرار الاعتماد')}</b><br />{say('Add each approved activity as an accredited course. The client can then issue its certificates.', 'أضف كل نشاط تمت الموافقة عليه كدورة معتمدة، ليتمكن العميل من إصدار شهاداتها.')}</p><ul className="plain-list">{activities.map((x) => <li key={x.id}><Link href={`/${lang}/staff/courses?activity=${x.id}#add`}>{say('Add as a course: ', 'إضافة كدورة: ')}<bdi>{x.title}</bdi></Link></li>)}</ul></div>}
         {admin && !sent && <p className="muted">{say('Details and files open here after the client sends the application.', 'تظهر البيانات والملفات هنا بعد أن يرسل العميل الطلب.')}</p>}
       </div>
 

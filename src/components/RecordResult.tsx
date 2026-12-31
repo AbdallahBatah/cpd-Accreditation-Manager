@@ -4,6 +4,7 @@ import { PageHead, Rows } from '@/components/ui';
 import { serviceBySlug } from '@/content/services';
 import type { Lang, T } from '@/lib/i18n';
 import { text, wording } from '@/lib/content';
+import { certificateStatusText, findCertificate, isCertificateNumber } from '@/lib/certificates';
 import { cleanReference, findRecord, type PublicStatus } from '@/lib/records';
 
 export const statusText: Record<PublicStatus, T> = {
@@ -16,8 +17,8 @@ const statusHelp: Record<PublicStatus, T> = {
   suspended: { en: 'The provider may not describe this activity as currently accredited while it is suspended.', ar: 'لا يجوز للمزوّد وصف هذا النشاط بأنه معتمد حالياً أثناء التعليق.' },
   withdrawn: { en: 'This accreditation was ended by a formal decision. The activity is not currently accredited.', ar: 'أُنهي هذا الاعتماد بقرار رسمي، والنشاط غير معتمد حالياً.' },
 };
-export const verifyTitle = { en: 'Verify an accreditation', ar: 'التحقق من اعتماد' };
-export const verifyLead = { en: 'Enter the reference printed next to our mark. You will see what was accredited and its status today.', ar: 'أدخل الرقم المرجعي المطبوع بجانب علامتنا لترى ما الذي تم اعتماده وحالته اليوم.' };
+export const verifyTitle = { en: 'Verify a certificate or accreditation', ar: 'التحقق من شهادة أو اعتماد' };
+export const verifyLead = { en: 'Enter the number printed on the certificate or next to our mark. You will see what it covers and its status today.', ar: 'أدخل الرقم المطبوع على الشهادة أو بجانب علامتنا لترى ما يخصّه وحالته اليوم.' };
 
 export const day = (v: string, lang: Lang) =>
   new Intl.DateTimeFormat(lang === 'ar' ? 'ar-u-nu-latn-ca-gregory' : 'en-GB', { dateStyle: 'long', timeZone: 'UTC' }).format(new Date(`${v}T00:00:00Z`));
@@ -25,9 +26,9 @@ export const day = (v: string, lang: Lang) =>
 export async function VerifyView({ lang, reference }: { lang: Lang; reference: string }) {
   const L = wording(lang);
   const ref = cleanReference(reference);
-  let result: Awaited<ReturnType<typeof findRecord>> | 'error' = null;
+  let result: Awaited<ReturnType<typeof findRecord>> | 'error' = null; let certificate: Awaited<ReturnType<typeof findCertificate>> = null;
   if (ref) {
-    try { result = await findRecord(ref); } catch (e) {
+    try { if (isCertificateNumber(ref)) certificate = await findCertificate(ref); else result = await findRecord(ref); } catch (e) {
       console.error('Record lookup failed:', e instanceof Error ? e.message : 'unknown error');
       result = 'error';
     }
@@ -37,13 +38,28 @@ export async function VerifyView({ lang, reference }: { lang: Lang; reference: s
       <PageHead lang={lang} title={verifyTitle} lead={verifyLead} />
       <section className="band"><div className="wrap split lean">
         <div><Lookup lang={lang} value={ref} />
-          <p className="muted" style={{ marginTop: '1.5rem' }}>{L({ en: 'The record confirms the activity, not whether a particular person completed it.', ar: 'يؤكد السجل اعتماد النشاط، ولا يؤكد إكمال شخص معيّن له.' })}</p></div>
+          <p className="muted" style={{ marginTop: '1.5rem' }}>{L({ en: 'An accreditation number confirms the activity. To confirm that a person completed it, enter the number that starts with CERT.', ar: 'رقم الاعتماد يؤكد اعتماد النشاط. وللتأكد من أن شخصاً أكمله، أدخل الرقم الذي يبدأ بـ CERT.' })}</p></div>
         <div aria-live="polite">
-          {!ref && <div className="notice"><h2 style={{ fontSize: '1.25rem' }}>{L({ en: 'Where to find the reference', ar: 'أين تجد الرقم المرجعي' })}</h2><p>{L({ en: 'It appears beside the International CPD mark on the provider’s course page, brochure or certificate. If there is no reference, ask the provider for it.', ar: 'يظهر بجانب علامة International CPD في صفحة الدورة لدى المزوّد أو كتيّبها أو الشهادة. وإذا لم تجده فاطلبه من المزوّد.' })}</p></div>}
+          {!ref && <div className="notice"><h2 style={{ fontSize: '1.25rem' }}>{L({ en: 'Where to find the number', ar: 'أين تجد الرقم' })}</h2><p>{L({ en: 'On a certificate, it is at the bottom and starts with CERT. You can also scan the QR code. A course has its own number beside the International CPD mark on the provider’s page or brochure.', ar: 'تجده أسفل الشهادة ويبدأ بـ CERT، ويمكنك أيضاً مسح رمز QR. وللدورة رقم خاص بها بجانب علامة International CPD في صفحة المزوّد أو كتيّبه.' })}</p></div>}
           {result === 'error' && <div className="notice bad"><h2 style={{ fontSize: '1.25rem' }}>{L({ en: 'We cannot check records right now', ar: 'لا يمكننا التحقق من السجلات الآن' })}</h2><p>{L({ en: 'This says nothing about the accreditation itself. Please try again in a few minutes.', ar: 'لا يعني ذلك شيئاً عن الاعتماد نفسه. يرجى المحاولة بعد دقائق.' })}</p></div>}
-          {ref && result === null && <div className="notice bad"><h2 style={{ fontSize: '1.25rem' }}>{L({ en: 'No record with this reference', ar: 'لا يوجد سجل بهذا الرقم' })}</h2>
-            <p>{L({ en: 'Check the reference and try again. If it is printed correctly and still not found, tell us so we can look into it.', ar: 'راجع الرقم وحاول مرة أخرى. وإذا كان مطبوعاً بشكل صحيح ولم نجده، فأخبرنا لنتحقق من الأمر.' })}</p>
-            <p><Link href={`/${lang}/contact?type=record`}>{L({ en: 'Report a reference', ar: 'أبلغ عن رقم مرجعي' })}</Link></p></div>}
+          {ref && result === null && !certificate && <div className="notice bad"><h2 style={{ fontSize: '1.25rem' }}>{L({ en: 'No record with this number', ar: 'لا يوجد سجل بهذا الرقم' })}</h2>
+            <p>{L({ en: 'Check the number and try again. If it is printed correctly and still not found, tell us so we can look into it.', ar: 'راجع الرقم وحاول مرة أخرى. وإذا كان مطبوعاً بشكل صحيح ولم نجده، فأخبرنا لنتحقق من الأمر.' })}</p>
+            <p><Link href={`/${lang}/contact?type=record`}>{L({ en: 'Report a number', ar: 'أبلغ عن رقم' })}</Link></p></div>}
+          {certificate && <div className="frame"><div className="in">
+            <span className={`status ${certificate.status === 'issued' ? 'active' : ''}`}>{text(certificateStatusText[certificate.status])[lang]}</span>
+            <h2 style={{ margin: '1rem 0 1.2rem', fontSize: '1.6rem' }}><bdi>{certificate.title}</bdi></h2>
+            <Rows tight rows={[
+              [L({ en: 'Awarded to', ar: 'مُنحت إلى' }), <bdi key="l">{certificate.learner}</bdi>],
+              [L({ en: 'Certificate number', ar: 'رقم الشهادة' }), <bdi key="n">{certificate.number}</bdi>],
+              [L({ en: 'Provider', ar: 'الجهة المقدِّمة' }), <bdi key="p">{certificate.provider}</bdi>],
+              ...(certificate.hours ? [[L({ en: 'CPD hours', ar: 'ساعات CPD' }), String(Number(certificate.hours))] as [string, string]] : []),
+              [L({ en: 'Completed', ar: 'تاريخ الإكمال' }), day(certificate.completedOn, lang)],
+              [L({ en: 'Issued', ar: 'تاريخ الإصدار' }), day(certificate.issuedOn, lang)],
+              [L({ en: 'Accreditation of the course today', ar: 'اعتماد الدورة اليوم' }), <Link key="a" href={`/${lang}/verify/${encodeURIComponent(certificate.reference)}`}>{text(statusText[certificate.course])[lang]}</Link>],
+            ]} />
+            <p style={{ marginTop: '1.2rem' }}>{certificate.status === 'issued' ? L({ en: 'This certificate is genuine. For privacy we show only part of the name: compare it, the course and the dates with the certificate you were given.', ar: 'هذه الشهادة صحيحة. نعرض جزءاً من الاسم فقط حفاظاً على الخصوصية، فقارنه مع اسم الدورة والتواريخ بالشهادة التي لديك.' }) : certificate.status === 'replaced' ? L({ en: 'This certificate was replaced by a corrected one. Ask its holder for the new certificate.', ar: 'استُبدلت هذه الشهادة بأخرى مصححة. اطلب الشهادة الجديدة من صاحبها.' }) : L({ en: 'This certificate was revoked. Do not rely on it.', ar: 'أُلغيت هذه الشهادة، فلا تعتمد عليها.' })}</p>
+            <p style={{ marginTop: '.8rem' }}><Link href={`/${lang}/contact?type=record`}>{L({ en: 'Report something that does not match', ar: 'أبلغ عن شيء غير متطابق' })}</Link></p>
+          </div></div>}
           {result && result !== 'error' && <div className="frame"><div className="in">
             <span className={`status ${result.status}`}>{text(statusText[result.status])[lang]}</span>
             <h2 style={{ margin: '1rem 0 1.2rem', fontSize: '1.6rem' }}><bdi>{result.title}</bdi></h2>

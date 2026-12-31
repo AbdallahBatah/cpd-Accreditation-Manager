@@ -11,7 +11,8 @@ import { audit } from '@/lib/audit';
 import { originals, pageTexts, settingKeys, syncContent } from '@/lib/content';
 import { field, isEmail, words, type FormState } from '@/lib/form';
 import { asLang } from '@/lib/i18n';
-import { mailReady } from '@/lib/mail';
+import { mailReady, sendMail } from '@/lib/mail';
+import { tooMany } from '@/lib/throttle';
 
 const editors = ['administration', 'system'] as const;
 const tidy = (v: FormDataEntryValue | null, max: number) => (typeof v === 'string' ? v.replace(/\r\n/g, '\n').trim().slice(0, max) : '');
@@ -118,4 +119,14 @@ export async function saveAccountsMode(langIn: string, _: FormState, d: FormData
   });
   revalidatePath(`/${lang}/staff/settings`);
   return { ok: true, message: say('Saved.', 'تم الحفظ.') };
+}
+
+/** Sends a test message to the person who asks, never to anyone else. */
+export async function sendTest(langIn: string): Promise<FormState> {
+  const lang = asLang(langIn); const say = words(lang);
+  const me = await requireStaff(lang, [...editors]);
+  if (!mailReady() || await tooMany(`test-mail:${me.user.id}`, 5, 60)) return { message: say('Not sent. Check the email settings, or wait an hour.', 'لم تُرسل. راجع إعدادات البريد أو انتظر ساعة.') };
+  return await sendMail('test', { email: me.user.email, name: me.user.name, language: lang }, '/staff')
+    ? { ok: true, message: say(`Sent to ${me.user.email}. Look in the spam folder too.`, `أُرسلت إلى ${me.user.email}. راجع مجلد الرسائل غير المرغوبة أيضاً.`) }
+    : { message: say('The email service refused the message. Check the key and that the domain is verified.', 'رفضت خدمة البريد الرسالة. راجع المفتاح وتأكد من توثيق النطاق.') };
 }

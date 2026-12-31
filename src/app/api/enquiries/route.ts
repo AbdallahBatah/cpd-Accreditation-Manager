@@ -1,9 +1,11 @@
 import { and, count, eq, gt } from 'drizzle-orm';
-import { NextResponse } from 'next/server';
+import { after, NextResponse } from 'next/server';
 import { z } from 'zod';
 import { services } from '@/content/services';
 import { db } from '@/db';
 import { enquiries } from '@/db/schema';
+import { tellStaff } from '@/lib/mail';
+import { salesKinds } from '@/lib/roles';
 
 const slugs = [...services.map((s) => s.slug), 'trainer-certification'];
 const optional = (max: number) => z.string().trim().max(max).optional().transform((v) => v || null);
@@ -36,6 +38,7 @@ export async function POST(req: Request) {
       .where(and(eq(enquiries.email, data.email), gt(enquiries.createdAt, hourAgo)));
     if (recent.n >= 5) return NextResponse.json({ error: 'limit' }, { status: 429 });
     await db().insert(enquiries).values(data);
+    after(() => tellStaff('staffEnquiry', (salesKinds as readonly string[]).includes(data.kind) ? ['sales', 'administration'] : ['administration'], '/staff/enquiries'));
     return NextResponse.json({ ok: true });
   } catch (error) {
     console.error('Could not save an enquiry:', error instanceof Error ? error.message : 'unknown error');

@@ -13,8 +13,10 @@ export const staffMenu: { title: T; pages: StaffPage[] }[] = [
     { href: '/clients', icon: 'clients', label: x('Client accounts', 'حسابات العملاء'), text: x('Invite clients and reset their passwords', 'دعوة العملاء وإعادة كلمات المرور'), roles: ['sales', 'finance', 'administration'] },
   ] },
   { title: x('Accreditation', 'الاعتماد'), pages: [
-    { href: '/courses', icon: 'courses', label: x('Accredited courses', 'الدورات المعتمدة'), text: x('What the public can verify', 'ما يمكن للجمهور التحقق منه'), roles: 'full' },
-    { href: '/providers', icon: 'providers', label: x('Providers', 'المزوّدون'), text: x('Organisations and the public directory', 'المؤسسات والدليل العام'), roles: 'full' },
+    { href: '/providers', icon: 'providers', label: x('Providers', 'المزوّدون'), text: x('Status, payment, accounts and files', 'الحالة والدفع والحسابات والملفات'), roles: 'full' },
+    { href: '/courses', icon: 'courses', label: x('Accredited courses', 'الدورات المعتمدة'), text: x('Each provider’s courses, open to public checks', 'دورات كل مزوّد، ويمكن للجمهور التحقق منها'), roles: 'full' },
+    { href: '/certificates', icon: 'certificates', label: x('Certificates', 'الشهادات'), text: x('Issue, find, correct and revoke', 'إصدار وبحث وتصحيح وإلغاء'), roles: 'full' },
+    { href: '/library', icon: 'library', label: x('Library', 'المكتبة'), text: x('Documents for accredited providers', 'ملفات للمزوّدين المعتمدين'), roles: 'full' },
   ] },
   { title: x('Website', 'الموقع'), pages: [
     { href: '/content', icon: 'content', label: x('Website content', 'محتوى الموقع'), text: x('Wording, pages and questions', 'النصوص والصفحات والأسئلة'), roles: ['administration', 'system'] },

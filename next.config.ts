@@ -5,6 +5,8 @@ const replitDev = process.env.REPLIT_DEV_DOMAIN;
 const config: NextConfig = {
   poweredByHeader: false,
   agentRules: false,
+  // These read their own files, so they are used as installed rather than bundled.
+  serverExternalPackages: ['pdfkit', 'sharp'],
   allowedDevOrigins: replitDev ? [replitDev] : [],
   experimental: { serverActions: { allowedOrigins: [replitDev, process.env.SITE_URL?.replace(/^https?:\/\/|\/$/g, '')].filter((v): v is string => !!v) } },
   async redirects() {

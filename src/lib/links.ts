@@ -10,8 +10,8 @@ const how = {
   staff_invite: { purpose: 'staff_invite', path: '/staff/accept', mail: 'invite', hours: 72 },
   client_invite: { purpose: 'client_invite', path: '/account/accept', mail: 'clientInvite', hours: 168 },
   // Longer than a reset someone asks for themselves, because it has to be passed on by hand.
-  staff_reset: { purpose: 'reset_password', path: '/staff/reset', mail: 'reset', hours: 24 },
-  client_reset: { purpose: 'reset_password', path: '/account/reset', mail: 'reset', hours: 24 },
+  staff_reset: { purpose: 'reset_password', path: '/staff/reset', mail: 'resetByStaff', hours: 24 },
+  client_reset: { purpose: 'reset_password', path: '/account/reset', mail: 'resetByStaff', hours: 24 },
 } as const;
 
 /** The transaction that also saves and logs the change makes the code; this turns it into something to hand over. */

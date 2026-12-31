@@ -2,15 +2,17 @@
 
 import { eq } from 'drizzle-orm';
 import { revalidatePath } from 'next/cache';
+import { after } from 'next/server';
 import { redirect } from 'next/navigation';
 import { serviceBySlug } from '@/content/services';
 import { isCountry } from '@/content/countries';
 import { db } from '@/db';
-import { accreditationRecords, providers } from '@/db/schema';
+import { accreditationRecords, certificateBatches, providerFiles, providers } from '@/db/schema';
 import { requireFull } from '@/lib/access';
 import { audit } from '@/lib/audit';
-import { field, webAddress, words, type FormState } from '@/lib/form';
+import { field, isEmail, webAddress, words, type FormState } from '@/lib/form';
 import { asLang } from '@/lib/i18n';
+import { accreditedValues, tellAccredited } from '@/lib/providers';
 import { cleanReference } from '@/lib/records';
 
 const isId = (v: string) => /^[0-9a-f-]{36}$/.test(v);
@@ -21,13 +23,15 @@ const latin = (v: string) => v.replace(/[٠-٩]/g, (c) => String(c.charCodeAt(0)
 export async function saveProvider(langIn: string, id: string | null, _: FormState, d: FormData): Promise<FormState> {
   const lang = asLang(langIn); const say = words(lang);
   const me = await requireFull(lang);
-  const name = field(d, 'name'); const country = field(d, 'country', 2); const website = field(d, 'website', 300);
+  const name = field(d, 'name'); const country = field(d, 'country', 2); const website = field(d, 'website', 300); const email = field(d, 'email').toLowerCase();
   const errors: Record<string, string> = {};
   if (name.length < 2) errors.name = say('Enter the name.', 'أدخل الاسم.');
   if (!isCountry(country)) errors.country = say('Choose a country.', 'اختر البلد.');
   if (website && !webAddress(website)) errors.website = say('Enter a web address such as example.com.', 'أدخل عنوان موقع مثل example.com.');
+  if (email && !isEmail(email)) errors.email = say('Enter an email address such as name@example.com.', 'أدخل بريداً إلكترونياً مثل name@example.com.');
   if (Object.keys(errors).length) return { errors };
-  const values = { name, nameAr: field(d, 'nameAr') || null, country, website: website ? webAddress(website) : null, listed: d.get('listed') === 'on' };
+  const values = { name, nameAr: field(d, 'nameAr') || null, country, website: website ? webAddress(website) : null, listed: d.get('listed') === 'on',
+    kind: field(d, 'kind') === 'individual' ? 'individual' as const : 'organisation' as const, contactName: field(d, 'contactName', 120) || null, email: email || null, phone: field(d, 'phone', 40) || null, notes: field(d, 'notes', 2000) || null };
   const saved = await db().transaction(async (tx) => {
     const [row] = id ? isId(id) ? await tx.update(providers).set(values).where(eq(providers.id, id)).returning() : [] : await tx.insert(providers).values(values).returning();
     if (row) await audit({ actorId: me.user.id, action: id ? 'provider.changed' : 'provider.added', subjectId: row.id, detail: { name, listed: values.listed } }, tx);
@@ -35,6 +39,7 @@ export async function saveProvider(langIn: string, id: string | null, _: FormSta
   });
   if (!saved) return { message: say('This provider was not found.', 'لم يُعثر على هذا المزوّد.') };
   revalidatePath(`/${lang}/staff`, 'layout');
+  if (!id) redirect(`/${lang}/staff/providers/${saved.id}?done=added`);
   return { ok: true, message: say('Saved.', 'تم الحفظ.') };
 }
 
@@ -44,6 +49,9 @@ export async function removeProvider(langIn: string, id: string, _: FormState): 
   if (!isId(id)) return null;
   const [used] = await db().select({ id: accreditationRecords.id }).from(accreditationRecords).where(eq(accreditationRecords.providerId, id)).limit(1);
   if (used) return { message: say('This provider has accredited activities, so it cannot be deleted. Hide it from the directory instead.', 'لهذا المزوّد أنشطة معتمدة، فلا يمكن حذفه. يمكنك إخفاؤه من الدليل.') };
+  const [p] = await db().select().from(providers).where(eq(providers.id, id));
+  const [file] = await db().select({ id: providerFiles.id }).from(providerFiles).where(eq(providerFiles.providerId, id)).limit(1);
+  if (p?.organisationId || file) return { message: say('This provider has an account or files, so it cannot be deleted. Mark it as not active instead.', 'لهذا المزوّد حساب أو ملفات، فلا يمكن حذفه. يمكنك جعله غير نشط.') };
   await db().transaction(async (tx) => {
     const [row] = await tx.delete(providers).where(eq(providers.id, id)).returning();
     if (row) await audit({ actorId: me.user.id, action: 'provider.deleted', subjectId: id, detail: { name: row.name } }, tx);
@@ -77,7 +85,14 @@ export async function saveRecord(langIn: string, id: string | null, _: FormState
       if (id && !was) return undefined;
       const [row] = was ? await tx.update(accreditationRecords).set(values).where(eq(accreditationRecords.id, was.id)).returning() : await tx.insert(accreditationRecords).values(values).returning();
       const fields = was ? Object.keys(values).filter((k) => String(was[k as keyof typeof was] ?? '') !== String(row[k as keyof typeof row] ?? '')) : undefined;
-      await audit({ actorId: me.user.id, action: was ? 'record.changed' : 'record.added', subjectId: row.id, detail: { reference, status, ...(fields && { fields }), ...(was && was.status !== status && { from: was.status }) } }, tx);
+      await audit({ actorId: me.user.id, action: was ? 'record.changed' : 'record.added', subjectId: row.id, detail: { reference, status, provider: provider.name, ...(fields && { fields }), ...(was && was.status !== status && { from: was.status }) } }, tx);
+      // The first approved course makes its provider accredited, as in the earlier program.
+      if (!was && ['applied', 'pending_payment', 'active'].includes(provider.stage)) {
+        const now = accreditedValues(provider, issuedOn);
+        await tx.update(providers).set(now).where(eq(providers.id, provider.id));
+        await audit({ actorId: me.user.id, action: 'provider.status', subjectId: provider.id, detail: { name: provider.name, stage: 'accredited', from: provider.stage } }, tx);
+        after(() => tellAccredited(provider.organisationId));
+      }
       return row;
     });
   } catch (e) {
@@ -97,6 +112,8 @@ export async function removeRecord(langIn: string, id: string, _: FormState, d: 
   const [row] = isId(id) ? await db().select().from(accreditationRecords).where(eq(accreditationRecords.id, id)) : [];
   if (!row) return { message: say('This activity was not found.', 'لم يُعثر على هذا النشاط.') };
   if (cleanReference(field(d, 'again', 60)) !== row.reference) return { errors: { again: say('This does not match the reference.', 'لا يطابق الرقم المرجعي.') } };
+  const [used] = await db().select({ id: certificateBatches.id }).from(certificateBatches).where(eq(certificateBatches.recordId, id)).limit(1);
+  if (used) return { message: say('Certificates were issued for this course, so it cannot be deleted. Mark it as withdrawn instead.', 'صدرت شهادات لهذه الدورة، فلا يمكن حذفها. اجعل حالتها «مسحوب».') };
   await db().transaction(async (tx) => {
     await tx.delete(accreditationRecords).where(eq(accreditationRecords.id, id));
     await audit({ actorId: me.user.id, action: 'record.deleted', subjectId: id, detail: { reference: row.reference, title: row.title, category: row.category, issuedOn: row.issuedOn, expiresOn: row.expiresOn, status: row.status } }, tx);

@@ -25,6 +25,7 @@ export default async function Page({ params, searchParams }: PageParams<{ id: st
       <h1 className="acct-title"><bdi>{r.title}</bdi></h1>
       <p style={{ marginBottom: '1.6rem' }}><Link href={`/${lang}/verify/${encodeURIComponent(r.reference)}`} target="_blank">{say('Open the public page', 'فتح الصفحة العامة')}</Link></p>
       {one((await searchParams).done) === '1' && <p className="notice good" role="status">{say('Added. It is public now.', 'أُضيفت الدورة، وهي ظاهرة للجميع الآن.')}</p>}
+      {['active', 'expired'].includes(r.status) && <div className="actions" style={{ margin: '0 0 2rem' }}><Link className="btn" href={`/${lang}/staff/certificates/issue?course=${id}`}>{say('Issue certificates', 'إصدار شهادات')}</Link><Link className="btn line" href={`/${lang}/staff/certificates?course=${id}`}>{say('Its certificates', 'شهادات هذه الدورة')}</Link><Link className="btn line" href={`/${lang}/staff/providers/${r.providerId}`}>{say('Its provider', 'مزوّد هذه الدورة')}</Link></div>}
       <div className="narrow-form"><RecordForm lang={lang} record={r} providers={list} />
         <details className="sure"><summary>{say('Delete an entry made by mistake', 'حذف إدخال خاطئ')}</summary>
           <p>{say('If a real accreditation has ended, choose "Withdrawn" above instead. Deleting cannot be undone.', 'إذا انتهى اعتماد حقيقي، فاختر «مسحوب» أعلاه بدلاً من الحذف. لا يمكن التراجع عن الحذف.')}</p>

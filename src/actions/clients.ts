@@ -11,6 +11,7 @@ import { audit } from '@/lib/audit';
 import { field, isEmail, webAddress, words, type FormState } from '@/lib/form';
 import { asLang, type Lang } from '@/lib/i18n';
 import { handOver, newCode } from '@/lib/links';
+import { addProviderFor } from '@/lib/providers';
 import { cancelTokens } from '@/lib/tokens';
 
 const isId = (v: string) => /^[0-9a-f-]{36}$/.test(v);
@@ -41,7 +42,8 @@ export async function inviteClient(langIn: string, _: FormState, d: FormData): P
     if (!added) return null;
     const [org] = await tx.insert(organisations).values(company
       ? { kind: 'organisation', legalName, country, registrationNumber: number || null, registrationException: number ? null : 'Added by staff' }
-      : { kind: 'individual', legalName, country, linkedinException: 'Added by staff' }).returning({ id: organisations.id });
+      : { kind: 'individual', legalName, country, linkedinException: 'Added by staff' }).returning();
+    await addProviderFor(org, tx);
     await tx.insert(memberships).values({ organisationId: org.id, userId: id, role: 'owner', jobTitle: company ? person.jobTitle : null });
     await audit({ actorId: me.user.id, action: 'client.invited', subjectId: id, detail: { client: legalName } }, tx);
     return newCode('client_invite', id, tx);

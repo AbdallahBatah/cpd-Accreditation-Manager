@@ -572,3 +572,20 @@ p.activity { display: block; }
 .text-row textarea { min-height: 2.9rem; resize: vertical; }
 .quiet-actions form:has(.share) { flex-basis: 100%; }
 footer .more { display: flex; flex-wrap: wrap; gap: 0.3rem 1.6rem; margin-top: 1.8rem; }
+
+/* Providers and certificates */
+.filters { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 12.5rem), 1fr)); gap: 0.9rem 1rem; align-items: end; padding: 1.2rem; margin-bottom: 1.4rem; background: var(--wash); border-radius: 4px; }
+.filters .field { margin: 0; min-width: 0; }
+.filters .wide { grid-column: span 2; }
+.filters select, .filters input { width: 100%; min-height: 2.9rem; background-color: #fff; }
+.filter-actions { display: flex; align-items: center; gap: 1.2rem; }
+.filter-actions .btn { min-height: 2.9rem; background: #fff; }
+.filter-actions .btn:hover { background: var(--navy); }
+.tabs b { color: var(--muted); font-weight: 600; }
+.pages { display: flex; gap: 1.5rem; margin-top: 1.2rem; }
+.tags { display: flex; flex-wrap: wrap; gap: 0.4rem 1.4rem; margin: -0.8rem 0 1.4rem; }
+.their-logo { display: block; max-width: 13rem; max-height: 6rem; margin-block: 0.7rem; }
+.cell-links { display: flex; flex-direction: column; gap: 0.3rem; white-space: nowrap; }
+.cell-links.row { flex-direction: row; flex-wrap: wrap; gap: 0.2rem 1.4rem; }
+td form .link-btn { white-space: nowrap; }
+@media (max-width: 30rem) { .filters .wide { grid-column: auto; } }
